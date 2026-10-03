@@ -15,6 +15,8 @@ public class Vehicle : ThingWithComps
     public VehicleProperties Props = null!;
     public VehiclePathFollower follower = null!;
 
+    private const float RotSwitchHysteresis = 6f;
+
     public override Vector3 DrawPos
     {
         get
@@ -51,17 +53,45 @@ public class Vehicle : ThingWithComps
     {
         base.Tick();
         follower?.Tick(1);
+        UpdateRotation();
     }
 
     public override void DynamicDrawPhaseAt(DrawPhase phase, Vector3 drawLoc, bool flip = false)
     {
         if (phase == DrawPhase.Draw)
         {
-            // Pick the nearest directional sprite, then rotate it by the leftover angle so
-            // the body still turns continuously instead of snapping between quadrants.
+            // The directional sprite is chosen from Thing.Rotation; the leftover angle is
+            // passed as extraRotation so the body still turns continuously.
             float heading = follower?.Heading ?? 0f;
-            Rot4 rot = Rot4.FromAngleFlat(heading);
+            Rot4 rot = Rotation;
             Graphic.Draw(drawLoc, rot, this, heading - rot.AsAngle);
+        }
+    }
+
+    /// <summary>
+    /// Snaps <see cref="Thing.Rotation"/> to the nearest cardinal for the current heading, with
+    /// a small dead-band so jitter near the 45 degree boundaries cannot flicker the sprite.
+    /// Setting Rotation re-registers the multi-cell footprint (3x5 N/S, 5x3 E/W) in the grids,
+    /// so the occupied rect always matches the direction the vehicle is actually facing.
+    /// </summary>
+    private void UpdateRotation()
+    {
+        float heading = follower?.Heading ?? 0f;
+        Rot4 rot = Rotation;
+        float diff = Mathf.DeltaAngle(rot.AsAngle, heading);
+        while (diff > 45f + RotSwitchHysteresis)
+        {
+            rot = new Rot4(rot.AsInt + 1);
+            diff -= 90f;
+        }
+        while (diff < -(45f + RotSwitchHysteresis))
+        {
+            rot = new Rot4(rot.AsInt - 1);
+            diff += 90f;
+        }
+        if (rot != Rotation)
+        {
+            Rotation = rot;
         }
     }
 
