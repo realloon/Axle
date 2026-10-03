@@ -39,6 +39,12 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     public override void FinalizeInit() {
         InitializeArrays();
 
+        // Loaded things spawn before Map.FinalizeInit recalculates path costs, so a grid baked
+        // during load may predate the live path grid. Rebuild it now that costs are populated.
+        foreach (var grid in grids.Values) {
+            grid.Rebuild(map);
+        }
+
         if (subscribed || map.events == null) return;
 
         map.events.PathCostRecalculate += OnCellChanged;
