@@ -237,6 +237,26 @@ public sealed class VehiclePathingManager : MapComponent
     }
 
     /// <summary>
+    /// True if the vehicle body fits at <paramref name="cell"/> when oriented to
+    /// <paramref name="rot"/>. Used by the park designator preview and validation.
+    /// </summary>
+    public bool CanFit(ThingDef def, IntVec3 cell, Rot4 rot)
+    {
+        if (!grids.TryGetValue(def, out VehicleNavigationGrid grid))
+        {
+            return cell.InBounds(map);
+        }
+        if (!cell.InBounds(map))
+        {
+            return false;
+        }
+
+        int n = grid.buckets;
+        int bucket = (rot.AsInt * (n / 4)) % n;
+        return grid.blocked[map.cellIndices.CellToIndex(cell) * n + bucket] == 0;
+    }
+
+    /// <summary>
     /// True if the body fits at <paramref name="cell"/> for every orientation bucket swept
     /// between the two headings. Used to decide whether an in-place pivot is safe; if it is
     /// not (e.g. a tight garage), the follower backs out instead of turning through the walls.

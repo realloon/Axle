@@ -17,6 +17,25 @@ public class Vehicle : ThingWithComps
 
     private const float RotSwitchHysteresis = 6f;
 
+    /// <summary>
+    /// True if the vehicle body fits at <paramref name="cell"/> when oriented to
+    /// <paramref name="rot"/>. Used by the park designator.
+    /// </summary>
+    public bool CanParkAt(IntVec3 cell, Rot4 rot)
+    {
+        Map map = Map;
+        if (map == null)
+        {
+            return false;
+        }
+        VehiclePathingManager manager = map.GetComponent<VehiclePathingManager>();
+        if (manager == null)
+        {
+            return true;
+        }
+        return manager.CanFit(def, cell, rot);
+    }
+
     public override Vector3 DrawPos
     {
         get
@@ -102,15 +121,17 @@ public class Vehicle : ThingWithComps
             yield return gizmo;
         }
 
-        yield return new Command_Target
+        yield return new Command_Action
         {
-            defaultLabel = "Move here",
-            defaultDesc = "Drive the vehicle to the selected cell.",
-            icon = TexCommand.Attack,
-            targetingParams = TargetingParameters.ForCell(),
-            action = delegate (LocalTargetInfo target)
+            defaultLabel = "Park",
+            defaultDesc = "Choose a parking spot and orientation. Q/E rotates the footprint.",
+            icon = TexCommand.Install,
+            action = delegate
             {
-                follower?.SetDestination(target.Cell);
+                if (follower != null && Spawned)
+                {
+                    Find.DesignatorManager.Select(new Designator_ParkVehicle(this));
+                }
             },
         };
 
