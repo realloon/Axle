@@ -1,12 +1,14 @@
+using JetBrains.Annotations;
+using HarmonyLib;
 using Verse;
 
 namespace Axle;
 
 [StaticConstructorOnStartup]
-public class Axle
-{
-    static Axle()
-    {
-        Log.Message("hello, world!");
+[UsedImplicitly]
+public class Axle {
+    static Axle() {
+        var harmony = new Harmony("vortex.axle");
+        harmony.PatchAll();
     }
 }

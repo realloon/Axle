@@ -4,9 +4,9 @@
     <defName>Axle_TestVehicle</defName>
     <label>axle test vehicle</label>
     <description>A debugging vehicle for the Axle framework.</description>
-    <thingClass>Axle.Vehicle</thingClass>
+    <thingClass>Axle.Vehicles.Vehicle</thingClass>
     <category>Ethereal</category>
-    <size>(3,5)</size>
+    <size>(3, 5)</size>
     <drawerType>RealtimeOnly</drawerType>
     <tickerType>Normal</tickerType>
     <selectable>true</selectable>
@@ -18,9 +18,9 @@
       <Mass>200</Mass>
     </statBases>
     <graphicData>
-      <texPath>Vehicles/Vehicles</texPath>
+      <texPath>Axle/Vehicle/Vehicle</texPath>
       <graphicClass>Graphic_Multi</graphicClass>
-      <drawSize>(2.5,5)</drawSize>
+      <drawSize>(5, 5)</drawSize>
     </graphicData>
     <modExtensions>
       <li Class="Axle.VehicleProperties">

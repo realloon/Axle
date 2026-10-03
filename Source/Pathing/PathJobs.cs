@@ -3,7 +3,7 @@ using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
 
-namespace Axle;
+namespace Axle.Pathing;
 
 /// <summary>
 /// Bakes, for every (cell, orientation bucket), whether a vehicle body centered on that
@@ -11,48 +11,55 @@ namespace Axle;
 /// all (cell, bucket) pairs.
 /// </summary>
 [BurstCompile]
-public struct BuildBlockedGridJob : IJobParallelFor
-{
-    [ReadOnly] public NativeArray<int> pathGrid;
-    [ReadOnly] public NativeArray<int> fenceGrid;
-    [ReadOnly] public NativeArray<int2> offsets;
-    [ReadOnly] public NativeArray<int> bucketStart;
-    [ReadOnly] public NativeArray<int> bucketCount;
+public struct BuildBlockedGridJob : IJobParallelFor {
+    [ReadOnly]
+    public NativeArray<int> pathGrid;
+
+    [ReadOnly]
+    public NativeArray<int> fenceGrid;
+
+    [ReadOnly]
+    public NativeArray<int2> offsets;
+
+    [ReadOnly]
+    public NativeArray<int> bucketStart;
+
+    [ReadOnly]
+    public NativeArray<int> bucketCount;
 
     public int sizeX;
     public int sizeZ;
     public int buckets;
 
-    [WriteOnly] public NativeArray<byte> blocked;
+    [WriteOnly]
+    public NativeArray<byte> blocked;
 
-    public void Execute(int index)
-    {
-        int cell = index / buckets;
-        int bucket = index - cell * buckets;
-        int cx = cell % sizeX;
-        int cz = cell / sizeX;
+    public void Execute(int index) {
+        var cell = index / buckets;
+        var bucket = index - cell * buckets;
+        var cx = cell % sizeX;
+        var cz = cell / sizeX;
 
-        int start = bucketStart[bucket];
-        int count = bucketCount[bucket];
+        var start = bucketStart[bucket];
+        var count = bucketCount[bucket];
 
         byte value = 0;
-        for (int i = 0; i < count; i++)
-        {
-            int2 o = offsets[start + i];
-            int x = cx + o.x;
-            int z = cz + o.y;
-            if (x < 0 || x >= sizeX || z < 0 || z >= sizeZ)
-            {
+        for (var i = 0; i < count; i++) {
+            var o = offsets[start + i];
+            var x = cx + o.x;
+            var z = cz + o.y;
+            if (x < 0 || x >= sizeX || z < 0 || z >= sizeZ) {
                 value = 1;
                 break;
             }
-            int idx = x + z * sizeX;
-            if (pathGrid[idx] >= 10000 || fenceGrid[idx] >= 10000)
-            {
-                value = 1;
-                break;
-            }
+
+            var idx = x + z * sizeX;
+            if (pathGrid[idx] < 10000 && fenceGrid[idx] < 10000) continue;
+
+            value = 1;
+            break;
         }
+
         blocked[index] = value;
     }
 }
@@ -67,11 +74,15 @@ public struct BuildBlockedGridJob : IJobParallelFor
 /// <see cref="outLength"/>.
 /// </summary>
 [BurstCompile]
-public struct FindPathJob : IJob
-{
-    [ReadOnly] public NativeArray<byte> blocked;
-    [ReadOnly] public NativeArray<int> terrainCost;
-    [ReadOnly] public NativeArray<int2> dirs;
+public struct FindPathJob : IJob {
+    [ReadOnly]
+    public NativeArray<byte> blocked;
+
+    [ReadOnly]
+    public NativeArray<int> terrainCost;
+
+    [ReadOnly]
+    public NativeArray<int2> dirs;
 
     public int sizeX;
     public int sizeZ;
@@ -95,177 +106,136 @@ public struct FindPathJob : IJob
     public NativeArray<int> outPath;
     public NativeArray<int> outLength;
 
-    public void Execute()
-    {
+    public void Execute() {
         outLength[0] = 0;
 
-        int heapCount = 0;
+        var heapCount = 0;
         g[startCell] = 0;
         cameFrom[startCell] = -1;
-        if (!HeapPush(ref heapCount, Key(Heuristic(startCell), startCell)))
-        {
-            return;
-        }
+        if (!HeapPush(ref heapCount, Key(Heuristic(startCell), startCell))) return;
 
-        int iterations = 0;
-        int maxIterations = sizeX * sizeZ * 8;
+        var iterations = 0;
+        var maxIterations = sizeX * sizeZ * 8;
 
-        while (heapCount > 0)
-        {
-            if (iterations++ > maxIterations)
-            {
-                break;
-            }
+        while (heapCount > 0) {
+            if (iterations++ > maxIterations) break;
 
-            long key = HeapPop(ref heapCount);
-            int cell = (int)(key & 0xFFFFFFFFL);
-            if (closed[cell] != 0)
-            {
-                continue;
-            }
+            var key = HeapPop(ref heapCount);
+            var cell = (int)(key & 0xFFFFFFFFL);
+            if (closed[cell] != 0) continue;
+
             closed[cell] = 1;
 
-            int cx = cell % sizeX;
-            int cz = cell / sizeX;
+            var cx = cell % sizeX;
+            var cz = cell / sizeX;
 
-            if (cx >= goalMinX && cx <= goalMaxX && cz >= goalMinZ && cz <= goalMaxZ)
-            {
+            if (cx >= goalMinX && cx <= goalMaxX && cz >= goalMinZ && cz <= goalMaxZ) {
                 outLength[0] = Reconstruct(cell);
                 return;
             }
 
-            for (int k = 0; k < 8; k++)
-            {
-                if (blocked[cell * buckets + k] != 0)
-                {
-                    continue;
-                }
+            for (var k = 0; k < 8; k++) {
+                if (blocked[cell * buckets + k] != 0) continue;
 
-                int2 d = dirs[k];
-                int nx = cx + d.x;
-                int nz = cz + d.y;
-                if (nx < 0 || nx >= sizeX || nz < 0 || nz >= sizeZ)
-                {
-                    continue;
-                }
+                var d = dirs[k];
+                var nx = cx + d.x;
+                var nz = cz + d.y;
+                if (nx < 0 || nx >= sizeX || nz < 0 || nz >= sizeZ) continue;
 
-                int ncell = nx + nz * sizeX;
-                if (blocked[ncell * buckets + k] != 0)
-                {
-                    continue;
-                }
+                var ncell = nx + nz * sizeX;
+                if (blocked[ncell * buckets + k] != 0) continue;
 
-                int step = (k & 1) == 0 ? baseMoveCost : (baseMoveCost * 1414) / 1000;
-                int ncost = g[cell] + step + terrainCost[ncell];
-                if (ncost < g[ncell])
-                {
-                    g[ncell] = ncost;
-                    cameFrom[ncell] = cell;
-                    // Drop the relaxation if the heap is full; capacity is generous.
-                    HeapPush(ref heapCount, Key(ncost + Heuristic(ncell), ncell));
-                }
+                var step = (k & 1) == 0 ? baseMoveCost : baseMoveCost * 1414 / 1000;
+                var ncost = g[cell] + step + terrainCost[ncell];
+                if (ncost >= g[ncell]) continue;
+
+                g[ncell] = ncost;
+                cameFrom[ncell] = cell;
+                // Drop the relaxation if the heap is full; capacity is generous.
+                HeapPush(ref heapCount, Key(ncost + Heuristic(ncell), ncell));
             }
         }
     }
 
-    private static long Key(int f, int cell)
-    {
-        return ((long)f << 32) | (uint)cell;
-    }
+    private static long Key(int f, int cell) => ((long)f << 32) | (uint)cell;
 
-    private int Heuristic(int cell)
-    {
-        int cx = cell % sizeX;
-        int cz = cell / sizeX;
-        int gx = (goalMinX + goalMaxX) / 2;
-        int gz = (goalMinZ + goalMaxZ) / 2;
-        int dx = cx > gx ? cx - gx : gx - cx;
-        int dz = cz > gz ? cz - gz : gz - cz;
-        int mn = dx < dz ? dx : dz;
-        int mx = dx > dz ? dx : dz;
+    private int Heuristic(int cell) {
+        var cx = cell % sizeX;
+        var cz = cell / sizeX;
+        var gx = (goalMinX + goalMaxX) / 2;
+        var gz = (goalMinZ + goalMaxZ) / 2;
+        var dx = cx > gx ? cx - gx : gx - cx;
+        var dz = cz > gz ? cz - gz : gz - cz;
+        var mn = dx < dz ? dx : dz;
+        var mx = dx > dz ? dx : dz;
         // Octile distance, scaled down so it stays admissible against terrain costs.
-        return baseMoveCost * (mx + (mn * 414) / 1000);
+        return baseMoveCost * (mx + mn * 414 / 1000);
     }
 
-    private bool HeapPush(ref int count, long key)
-    {
-        if (count >= heapCapacity)
-        {
+    private bool HeapPush(ref int count, long key) {
+        if (count >= heapCapacity) {
             return false;
         }
 
         heap[count] = key;
-        int i = count++;
-        while (i > 0)
-        {
-            int p = (i - 1) >> 1;
-            if (heap[p] <= heap[i])
-            {
-                break;
-            }
-            long tmp = heap[p];
-            heap[p] = heap[i];
-            heap[i] = tmp;
+        var i = count++;
+        while (i > 0) {
+            var p = (i - 1) >> 1;
+            if (heap[p] <= heap[i]) break;
+
+            (heap[p], heap[i]) = (heap[i], heap[p]);
             i = p;
         }
+
         return true;
     }
 
-    private long HeapPop(ref int count)
-    {
-        long top = heap[0];
+    private long HeapPop(ref int count) {
+        var top = heap[0];
         count--;
         heap[0] = heap[count];
 
-        int i = 0;
-        while (true)
-        {
-            int l = 2 * i + 1;
-            int r = 2 * i + 2;
-            int s = i;
-            if (l < count && heap[l] < heap[s])
-            {
+        var i = 0;
+        while (true) {
+            var l = 2 * i + 1;
+            var r = 2 * i + 2;
+            var s = i;
+            if (l < count && heap[l] < heap[s]) {
                 s = l;
             }
-            if (r < count && heap[r] < heap[s])
-            {
+
+            if (r < count && heap[r] < heap[s]) {
                 s = r;
             }
-            if (s == i)
-            {
-                break;
-            }
-            long tmp = heap[s];
-            heap[s] = heap[i];
-            heap[i] = tmp;
+
+            if (s == i) break;
+
+            (heap[s], heap[i]) = (heap[i], heap[s]);
             i = s;
         }
+
         return top;
     }
 
-    private int Reconstruct(int goalCell)
-    {
-        int n = 0;
-        int cur = goalCell;
-        int guard = 0;
-        int cap = outPath.Length;
-        while (cur != -1 && n < cap && guard++ <= sizeX * sizeZ)
-        {
+    private int Reconstruct(int goalCell) {
+        var n = 0;
+        var cur = goalCell;
+        var guard = 0;
+        var cap = outPath.Length;
+        while (cur != -1 && n < cap && guard++ <= sizeX * sizeZ) {
             outPath[n++] = cur;
-            if (cur == startCell)
-            {
-                break;
-            }
+            if (cur == startCell) break;
+
             cur = cameFrom[cur];
         }
 
-        for (int i = 0; i < n / 2; i++)
-        {
-            int a = outPath[i];
-            int b = outPath[n - 1 - i];
+        for (var i = 0; i < n / 2; i++) {
+            var a = outPath[i];
+            var b = outPath[n - 1 - i];
             outPath[i] = b;
             outPath[n - 1 - i] = a;
         }
+
         return n;
     }
 }
