@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThingDef>
+    <defName>Axle_TestVehicle</defName>
+    <label>axle test vehicle</label>
+    <description>A debugging vehicle for the Axle framework.</description>
+    <thingClass>Axle.Vehicle</thingClass>
+    <category>Ethereal</category>
+    <size>(3,5)</size>
+    <drawerType>RealtimeOnly</drawerType>
+    <tickerType>Normal</tickerType>
+    <selectable>true</selectable>
+    <useHitPoints>true</useHitPoints>
+    <passability>Standable</passability>
+    <statBases>
+      <MaxHitPoints>600</MaxHitPoints>
+      <MarketValue>1000</MarketValue>
+      <Mass>200</Mass>
+    </statBases>
+    <graphicData>
+      <texPath>Vehicles/Vehicles</texPath>
+      <graphicClass>Graphic_Multi</graphicClass>
+      <drawSize>(2.5,5)</drawSize>
+    </graphicData>
+    <modExtensions>
+      <li Class="Axle.VehicleProperties">
+        <moveSpeed>4</moveSpeed>
+        <turnSpeed>120</turnSpeed>
+        <baseMoveCost>13</baseMoveCost>
+        <orientationBuckets>8</orientationBuckets>
+      </li>
+    </modExtensions>
+  </ThingDef>
+</Defs> 
