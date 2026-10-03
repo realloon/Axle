@@ -4,207 +4,240 @@ using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 using Verse;
+using Axle.Vehicles;
 
 namespace Axle.Pathing;
 
 /// <summary>
-/// Per-map pathing service. Owns the baked per-type navigation grids and the reusable A*
-/// scratch buffers. Instantiated automatically for every map because it derives from
-/// <see cref="MapComponent"/>.
+/// Per-map pathing service. Owns the baked per-type navigation grids, a stable snapshot of the
+/// live path grids, and a small set of reusable A* jobs. Moves are enqueued and scheduled one at
+/// a time so worker threads do the work instead of the main thread waiting on it.
 /// </summary>
 [UsedImplicitly]
 public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
-    private const int MaxLookahead = 32;
-
     private readonly Dictionary<ThingDef, VehicleNavigationGrid> grids = new();
-
-    private readonly List<IntVec3> rawPath = [];
+    private readonly Queue<PathRequest> pending = new();
+    private readonly List<IntVec3> deliveredPath = new();
 
     private NativeArray<int2> dirs;
-    private NativeArray<int> gScore;
-    private NativeArray<int> cameFrom;
-    private NativeArray<byte> closed;
-    private NativeArray<long> heap;
-    private NativeArray<int> outPath;
-    private NativeArray<int> outLength;
-    private int heapCapacity;
-    private bool scratchReady;
-    private bool gridsDirty;
+    private NativeArray<int> costSnapshot;
+    private NativeArray<byte> walkableSnapshot;
+    private bool arraysReady;
+
+    private readonly int numCells = map.cellIndices.NumGridCells;
+    private readonly PathScratch asyncScratch = new(map.cellIndices.NumGridCells);
+    private readonly PathScratch syncScratch = new(map.cellIndices.NumGridCells);
+    private JobHandle activeHandle;
+    private PathRequest activeRequest;
+    private bool hasActive;
+
+    private readonly List<IntVec3> dirtyCells = new();
+    private readonly HashSet<IntVec3> dirtyCellSet = new();
+    private const int FullRebuildThreshold = 1024;
     private bool subscribed;
-    private int numCells;
 
     public override void FinalizeInit() {
+        InitializeArrays();
+
         if (subscribed || map.events == null) return;
 
-        map.events.PathCostRecalculate += OnPathCostRecalculate;
+        map.events.PathCostRecalculate += OnCellChanged;
+        map.events.BuildingSpawned += OnBuildingChanged;
+        map.events.BuildingDespawned += OnBuildingChanged;
         subscribed = true;
     }
 
-    private void OnPathCostRecalculate(IntVec3 cell) {
-        gridsDirty = true;
+    private void OnCellChanged(IntVec3 cell) {
+        MarkDirty(cell);
+    }
+
+    private void OnBuildingChanged(Building building) {
+        MarkDirty(building.OccupiedRect());
+    }
+
+    private void MarkDirty(IntVec3 cell) {
+        if (!cell.InBounds(map)) return;
+
+        if (dirtyCellSet.Add(cell)) {
+            dirtyCells.Add(cell);
+        }
+    }
+
+    private void MarkDirty(CellRect rect) {
+        foreach (var cell in rect) {
+            MarkDirty(cell);
+        }
     }
 
     public void Precache(ThingDef def, VehicleProperties props) {
-        GetGrid(def, props);
+        EnsureGrid(def, props);
+    }
+
+    public void RequestPath(VehiclePathFollower follower, Vehicle vehicle, IntVec3 goal) {
+        pending.Enqueue(new PathRequest { follower = follower, vehicle = vehicle, goal = goal });
+    }
+
+    public override void MapComponentTick() {
+        if (hasActive && activeHandle.IsCompleted) {
+            activeHandle.Complete();
+            DeliverActive();
+            hasActive = false;
+        }
+
+        if (dirtyCells.Count > 0 && !hasActive) {
+            FlushDirty();
+        }
+
+        while (!hasActive && pending.Count > 0) {
+            StartNext();
+        }
+    }
+
+    private void FlushDirty() {
+        if (dirtyCells.Count > FullRebuildThreshold) {
+            RebuildAll();
+        } else {
+            UpdateSnapshotCells();
+            foreach (var grid in grids.Values) {
+                grid.RecalculateCells(map, dirtyCells);
+            }
+        }
+
+        dirtyCells.Clear();
+        dirtyCellSet.Clear();
+    }
+
+    private void UpdateSnapshotCells() {
+        var pathGrid = map.pathing.Normal.pathGrid.Grid_Unsafe;
+        var fenceGrid = map.pathing.FenceBlocked.pathGrid.Grid_Unsafe;
+        foreach (var cell in dirtyCells) {
+            var idx = map.cellIndices.CellToIndex(cell);
+            var c = pathGrid[idx];
+            costSnapshot[idx] = c;
+            walkableSnapshot[idx] = (byte)(c < 10000 && fenceGrid[idx] < 10000 ? 1 : 0);
+        }
+    }
+
+    private void StartNext() {
+        var request = pending.Dequeue();
+        var vehicle = request.vehicle;
+        if (vehicle == null || !vehicle.Spawned || vehicle.Map != map) return;
+
+        var grid = EnsureGrid(vehicle.def, vehicle.props);
+        var generation = asyncScratch.NextGeneration();
+        var job = BuildJob(grid, vehicle.def.size.x, vehicle.def.size.z, vehicle.props.baseMoveCost, vehicle.Position,
+            request.goal, asyncScratch, generation);
+        activeHandle = job.Schedule();
+        activeRequest = request;
+        hasActive = true;
+    }
+
+    private void DeliverActive() {
+        var length = asyncScratch.outLength[0];
+        deliveredPath.Clear();
+        for (var i = 0; i < length; i++) {
+            deliveredPath.Add(map.cellIndices.IndexToCell(asyncScratch.outPath[i]));
+        }
+
+        activeRequest.follower.OnPathFound(activeRequest.goal, deliveredPath, length > 0);
+        activeRequest = default;
     }
 
     public bool FindPath(ThingDef def, VehicleProperties props, IntVec3 start, IntVec3 goal, List<IntVec3> result) {
         result.Clear();
-        if (!start.InBounds(map) || !goal.InBounds(map)) {
-            return false;
+        if (!start.InBounds(map) || !goal.InBounds(map)) return false;
+
+        var grid = EnsureGrid(def, props);
+        var generation = syncScratch.NextGeneration();
+        var job = BuildJob(grid, def.size.x, def.size.z, props.baseMoveCost, start, goal, syncScratch, generation);
+        job.Schedule().Complete();
+
+        var length = syncScratch.outLength[0];
+        if (length <= 0) return false;
+
+        for (var i = 0; i < length; i++) {
+            result.Add(map.cellIndices.IndexToCell(syncScratch.outPath[i]));
         }
 
-        var grid = GetGrid(def, props);
-        EnsureScratch();
+        return result.Count > 0;
+    }
 
-        var startCell = map.cellIndices.CellToIndex(start);
-
-        for (var i = 0; i < numCells; i++) {
-            gScore[i] = int.MaxValue;
-            cameFrom[i] = -1;
-            closed[i] = 0;
-        }
-
-        outLength[0] = 0;
-
-        var job = new FindPathJob {
+    private FindPathJob BuildJob(VehicleNavigationGrid grid, int bodyX, int bodyZ, int baseMoveCost, IntVec3 start,
+        IntVec3 goal, PathScratch scratch, uint generation) {
+        return new FindPathJob {
             blocked = grid.blocked,
-            terrainCost = map.pathing.Normal.pathGrid.Grid_Unsafe,
+            cost = costSnapshot,
+            walkable = walkableSnapshot,
             dirs = dirs,
             sizeX = map.Size.x,
             sizeZ = map.Size.z,
             buckets = grid.buckets,
-            startCell = startCell,
+            bodyX = bodyX,
+            bodyZ = bodyZ,
+            startCell = map.cellIndices.CellToIndex(start),
             goalMinX = goal.x,
             goalMaxX = goal.x,
             goalMinZ = goal.z,
             goalMaxZ = goal.z,
-            baseMoveCost = props.baseMoveCost,
-            g = gScore,
-            cameFrom = cameFrom,
-            closed = closed,
-            heap = heap,
-            heapCapacity = heapCapacity,
-            outPath = outPath,
-            outLength = outLength,
+            baseMoveCost = baseMoveCost,
+            generation = generation,
+            visitStamp = scratch.visitStamp,
+            closedStamp = scratch.closedStamp,
+            gScore = scratch.gScore,
+            cameFrom = scratch.cameFrom,
+            heap = scratch.heap,
+            heapCapacity = scratch.heapCapacity,
+            rawPath = scratch.rawPath,
+            outPath = scratch.outPath,
+            outLength = scratch.outLength,
         };
-
-        job.Schedule().Complete();
-
-        var length = outLength[0];
-        if (length <= 0) {
-            LogFailure(start, goal, startCell, grid);
-            return false;
-        }
-
-        rawPath.Clear();
-        for (var i = 0; i < length; i++) {
-            rawPath.Add(map.cellIndices.IndexToCell(outPath[i]));
-        }
-
-        SmoothPath(rawPath, def.size, result);
-        return result.Count > 0;
     }
 
-    /// <summary>
-    /// Greedy string-pulling. Replaces the 8-way staircase with a few straight segments at
-    /// arbitrary angles, using an oriented-body line-of-sight test so the shortened path is
-    /// still collision-valid for the heading it will be driven at.
-    /// </summary>
-    private void SmoothPath(List<IntVec3> raw, IntVec2 size, List<IntVec3> result) {
-        result.Clear();
-        if (raw.Count == 0) return;
-
-        result.Add(raw[0]);
-        if (raw.Count == 1) return;
-
-        var i = 0;
-        while (i < raw.Count - 1) {
-            var best = i + 1;
-            var limit = Mathf.Min(raw.Count - 1, i + MaxLookahead);
-            for (var j = i + 2; j <= limit; j++) {
-                if (HasLineOfSight(size, raw[i].ToVector3Shifted(), raw[j].ToVector3Shifted())) {
-                    best = j;
-                }
-            }
-
-            result.Add(raw[best]);
-            i = best;
-        }
-    }
-
-    private bool HasLineOfSight(IntVec2 size, Vector3 a, Vector3 b) {
-        var dx = b.x - a.x;
-        var dz = b.z - a.z;
-        var len = Mathf.Sqrt(dx * dx + dz * dz);
-        if (len < 0.0001f) {
-            return true;
-        }
-
-        var heading = Mathf.Atan2(dx, dz);
-        var cos = Mathf.Cos(heading);
-        var sin = Mathf.Sin(heading);
-
-        var halfW = size.x / 2f;
-        var halfH = size.z / 2f;
-        var r = Mathf.CeilToInt(Mathf.Sqrt(halfW * halfW + halfH * halfH)) + 1;
-
-        var steps = Mathf.Max(1, Mathf.CeilToInt(len / 0.5f));
-        var sizeX = map.Size.x;
-        var sizeZ = map.Size.z;
-        var pathGrid = map.pathing.Normal.pathGrid.Grid_Unsafe;
-        var fenceGrid = map.pathing.FenceBlocked.pathGrid.Grid_Unsafe;
-
-        for (var k = 0; k <= steps; k++) {
-            var t = k / (float)steps;
-            var px = a.x + dx * t;
-            var pz = a.z + dz * t;
-            var baseX = Mathf.FloorToInt(px);
-            var baseZ = Mathf.FloorToInt(pz);
-
-            for (var ox = -r; ox <= r; ox++) {
-                for (var oz = -r; oz <= r; oz++) {
-                    var cx = baseX + ox;
-                    var cz = baseZ + oz;
-                    if (cx < 0 || cx >= sizeX || cz < 0 || cz >= sizeZ) {
-                        return false;
-                    }
-
-                    var rx = cx + 0.5f - px;
-                    var rz = cz + 0.5f - pz;
-                    var u = rx * cos - rz * sin;
-                    var v = rx * sin + rz * cos;
-                    if (!(Mathf.Abs(u) <= halfW) || !(Mathf.Abs(v) <= halfH)) continue;
-
-                    var idx = cz * sizeX + cx;
-                    if (pathGrid[idx] >= 10000 || fenceGrid[idx] >= 10000) {
-                        return false;
-                    }
-                }
-            }
-        }
-
-        return true;
-    }
-
-    private VehicleNavigationGrid GetGrid(ThingDef def, VehicleProperties props) {
-        if (gridsDirty) {
-            foreach (var existing in grids.Values) {
-                existing.Rebuild(map);
-            }
-
-            gridsDirty = false;
-        }
-
-        if (grids.TryGetValue(def, out var grid)) {
-            return grid;
-        }
+    private VehicleNavigationGrid EnsureGrid(ThingDef def, VehicleProperties props) {
+        if (grids.TryGetValue(def, out var grid)) return grid;
 
         grid = new VehicleNavigationGrid(def, props.orientationBuckets);
         grid.Build(map);
         grids[def] = grid;
 
         return grid;
+    }
+
+    private void InitializeArrays() {
+        if (arraysReady) return;
+
+        dirs = new NativeArray<int2>(8, Allocator.Persistent);
+        dirs[0] = new int2(0, 1);
+        dirs[1] = new int2(1, 1);
+        dirs[2] = new int2(1, 0);
+        dirs[3] = new int2(1, -1);
+        dirs[4] = new int2(0, -1);
+        dirs[5] = new int2(-1, -1);
+        dirs[6] = new int2(-1, 0);
+        dirs[7] = new int2(-1, 1);
+
+        costSnapshot = new NativeArray<int>(numCells, Allocator.Persistent);
+        walkableSnapshot = new NativeArray<byte>(numCells, Allocator.Persistent);
+        arraysReady = true;
+        RebuildSnapshots();
+    }
+
+    private void RebuildAll() {
+        foreach (var grid in grids.Values) {
+            grid.Rebuild(map);
+        }
+
+        RebuildSnapshots();
+    }
+
+    private void RebuildSnapshots() {
+        var job = new SnapshotJob {
+            pathGrid = map.pathing.Normal.pathGrid.Grid_Unsafe,
+            fenceGrid = map.pathing.FenceBlocked.pathGrid.Grid_Unsafe,
+            cost = costSnapshot,
+            walkable = walkableSnapshot,
+        };
+        job.Schedule(numCells, 256).Complete();
     }
 
     public bool CanFit(ThingDef def, IntVec3 cell, Rot4 rot) {
@@ -263,48 +296,16 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return (b % buckets + buckets) % buckets;
     }
 
-    private void LogFailure(IntVec3 start, IntVec3 goal, int startCell, VehicleNavigationGrid grid) {
-        var startBuckets = string.Empty;
-        for (var k = 0; k < grid.buckets; k++) {
-            startBuckets += grid.blocked[startCell * grid.buckets + k];
-        }
-
-        Log.Message($"[Axle] No path {start} -> {goal}. startBucketBlocked={startBuckets} " +
-                    $"goalWalkable={map.pathing.Normal.pathGrid.Walkable(goal)} " +
-                    $"startWalkable={map.pathing.Normal.pathGrid.Walkable(start)}");
-    }
-
-    private void EnsureScratch() {
-        if (scratchReady) {
-            return;
-        }
-
-        numCells = map.cellIndices.NumGridCells;
-
-        dirs = new NativeArray<int2>(8, Allocator.Persistent);
-        dirs[0] = new int2(0, 1);
-        dirs[1] = new int2(1, 1);
-        dirs[2] = new int2(1, 0);
-        dirs[3] = new int2(1, -1);
-        dirs[4] = new int2(0, -1);
-        dirs[5] = new int2(-1, -1);
-        dirs[6] = new int2(-1, 0);
-        dirs[7] = new int2(-1, 1);
-
-        gScore = new NativeArray<int>(numCells, Allocator.Persistent);
-        cameFrom = new NativeArray<int>(numCells, Allocator.Persistent);
-        closed = new NativeArray<byte>(numCells, Allocator.Persistent);
-
-        heapCapacity = numCells * 2 + 64;
-        heap = new NativeArray<long>(heapCapacity, Allocator.Persistent);
-        outPath = new NativeArray<int>(numCells, Allocator.Persistent);
-        outLength = new NativeArray<int>(1, Allocator.Persistent);
-        scratchReady = true;
-    }
-
     public override void MapRemoved() {
+        if (hasActive) {
+            activeHandle.Complete();
+            hasActive = false;
+        }
+
         if (subscribed) {
-            map.events.PathCostRecalculate -= OnPathCostRecalculate;
+            map.events.PathCostRecalculate -= OnCellChanged;
+            map.events.BuildingSpawned -= OnBuildingChanged;
+            map.events.BuildingDespawned -= OnBuildingChanged;
             subscribed = false;
         }
 
@@ -313,16 +314,24 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         }
 
         grids.Clear();
+        pending.Clear();
+        dirtyCells.Clear();
+        dirtyCellSet.Clear();
 
-        if (!scratchReady) return;
+        asyncScratch.Dispose();
+        syncScratch.Dispose();
+
+        if (!arraysReady) return;
 
         dirs.Dispose();
-        gScore.Dispose();
-        cameFrom.Dispose();
-        closed.Dispose();
-        heap.Dispose();
-        outPath.Dispose();
-        outLength.Dispose();
-        scratchReady = false;
+        costSnapshot.Dispose();
+        walkableSnapshot.Dispose();
+        arraysReady = false;
     }
+}
+
+public struct PathRequest {
+    public VehiclePathFollower follower;
+    public Vehicle vehicle;
+    public IntVec3 goal;
 }

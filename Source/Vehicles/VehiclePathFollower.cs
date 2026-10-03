@@ -27,6 +27,8 @@ public class VehiclePathFollower : IExposable {
     private const float ReverseAngleThreshold = 90f;
     private Vector3 smoothedPos;
     private int lastTweenFrame = -1;
+    private bool hasPending;
+    private IntVec3 pendingGoal;
 
     public float Heading => heading;
     public bool Moving { get; private set; }
@@ -75,6 +77,7 @@ public class VehiclePathFollower : IExposable {
         reversing = false;
         parking = false;
         parkFinal = false;
+        hasPending = false;
         smoothedPos = pos;
         lastTweenFrame = -1;
     }
@@ -85,30 +88,37 @@ public class VehiclePathFollower : IExposable {
         var manager = map?.GetComponent<VehiclePathingManager>();
         if (manager == null) return;
 
-        if (manager.FindPath(vehicle.def, vehicle.props, vehicle.Position, goal, path)) {
-            // The A* path starts at the vehicle's current cell. Drop it so we steer from
-            // where we actually are, instead of turning back toward our own cell center
-            // when a new order is issued mid-move.
-            if (path.Count > 0 && path[0] == vehicle.Position) {
-                path.RemoveAt(0);
-            }
+        hasPending = true;
+        pendingGoal = goal;
+        parking = false;
+        parkFinal = false;
+        manager.RequestPath(this, vehicle, goal);
+    }
 
-            pathIndex = 0;
-            Moving = path.Count > 0;
-            reversing = false;
-            parking = false;
-            parkFinal = false;
-            if (!Moving) {
-                path.Clear();
-            }
-        } else {
-            path.Clear();
-            pathIndex = 0;
-            Moving = false;
-            reversing = false;
-            parking = false;
-            parkFinal = false;
+    public void OnPathFound(IntVec3 goal, List<IntVec3> cells, bool found) {
+        if (!hasPending || goal != pendingGoal) return;
+        hasPending = false;
+
+        path.Clear();
+        pathIndex = 0;
+        Moving = false;
+        reversing = false;
+
+        if (!found) {
             Messages.Message("Axle: no path to target.", MessageTypeDefOf.RejectInput, historical: false);
+            return;
+        }
+
+        path.AddRange(cells);
+        // The A* path starts at the vehicle's current cell. Drop it so we steer from where we
+        // actually are, instead of turning back toward our own cell center.
+        if (path.Count > 0 && path[0] == vehicle.Position) {
+            path.RemoveAt(0);
+        }
+
+        Moving = path.Count > 0;
+        if (!Moving) {
+            path.Clear();
         }
     }
 
@@ -119,6 +129,7 @@ public class VehiclePathFollower : IExposable {
         reversing = false;
         parking = false;
         parkFinal = false;
+        hasPending = false;
     }
 
     public void Tick(int delta) {
@@ -218,6 +229,7 @@ public class VehiclePathFollower : IExposable {
     }
 
     public void SetParkOrder(IntVec3 goal, Rot4 rot) {
+        hasPending = false;
         var map = vehicle.Map;
         if (map == null) return;
 
@@ -414,15 +426,16 @@ public class VehiclePathFollower : IExposable {
     }
 
     public void ExposeData() {
-        Scribe_Values.Look(ref pos.x, "posX", 0f);
-        Scribe_Values.Look(ref pos.z, "posZ", 0f);
-        Scribe_Values.Look(ref heading, "heading", 0f);
+        Scribe_Values.Look(ref pos.x, "posX");
+        Scribe_Values.Look(ref pos.z, "posZ");
+        Scribe_Values.Look(ref heading, "heading");
 
         if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
 
         path.Clear();
         pathIndex = 0;
         Moving = false;
+        hasPending = false;
         smoothedPos = pos;
         lastTweenFrame = -1;
     }
