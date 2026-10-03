@@ -295,9 +295,12 @@ public class VehiclePathFollower : IExposable {
                 path.Clear();
             }
 
-            // Only line up here if we can actually rotate to the target heading on arrival.
+            // Only line up here if we can rotate to the target heading on arrival. The approach
+            // can be driven forward or in reverse, so require room from both possible facings;
+            // ArrivalHeading() is the travel direction, which is opposite the nose when reversing.
             var arrival = ArrivalHeading();
             if (!manager.CanRotateInPlace(vehicle.def, pre, arrival, rot.AsAngle)) continue;
+            if (!manager.CanRotateInPlace(vehicle.def, pre, arrival + 180f, rot.AsAngle)) continue;
 
             // Drop the start cell so we don't turn back toward our own cell center.
             if (path.Count > 0 && path[0] == vehicle.Position) {
