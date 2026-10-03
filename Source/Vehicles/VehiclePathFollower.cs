@@ -244,6 +244,22 @@ public class VehiclePathFollower : IExposable {
             return;
         }
 
+        // Already on the spot and able to turn: align in place instead of detouring through a
+        // pre-park cell and driving back.
+        if (vehicle.Position == goal && manager.CanRotateInPlace(vehicle.def, goal, heading, rot.AsAngle)) {
+            prePark = goal;
+            parkGoal = goal;
+            parkRot = rot;
+            parkReverse = false;
+            parking = true;
+            parkFinal = true;
+            path.Clear();
+            pathIndex = 0;
+            Moving = false;
+            reversing = false;
+            return;
+        }
+
         var forward = rot.FacingCell;
         var side = (vehicle.Position.x - goal.x) * forward.x + (vehicle.Position.z - goal.z) * forward.z;
 
