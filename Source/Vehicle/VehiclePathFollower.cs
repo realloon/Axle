@@ -19,6 +19,10 @@ public class VehiclePathFollower : IExposable
     private readonly List<IntVec3> path = new List<IntVec3>();
     private int pathIndex;
     private bool moving;
+    private bool reversing;
+
+    private const float ForwardAlignThreshold = 15f;
+    private const float ReverseAngleThreshold = 90f;
 
     private Vector3 smoothedPos;
     private int lastTweenFrame = -1;
@@ -76,6 +80,7 @@ public class VehiclePathFollower : IExposable
         path.Clear();
         pathIndex = 0;
         moving = false;
+        reversing = false;
         smoothedPos = pos;
         lastTweenFrame = -1;
     }
@@ -96,8 +101,17 @@ public class VehiclePathFollower : IExposable
 
         if (manager.FindPath(vehicle.def, vehicle.Props, vehicle.Position, goal, path))
         {
+            // The A* path starts at the vehicle's current cell. Drop it so we steer from
+            // where we actually are, instead of turning back toward our own cell center
+            // when a new order is issued mid-move.
+            if (path.Count > 0 && path[0] == vehicle.Position)
+            {
+                path.RemoveAt(0);
+            }
+
             pathIndex = 0;
-            moving = path.Count > 1;
+            moving = path.Count > 0;
+            reversing = false;
             if (!moving)
             {
                 path.Clear();
@@ -108,6 +122,7 @@ public class VehiclePathFollower : IExposable
             path.Clear();
             pathIndex = 0;
             moving = false;
+            reversing = false;
             Messages.Message("Axle: no path to target.", MessageTypeDefOf.RejectInput, historical: false);
         }
     }
@@ -117,6 +132,7 @@ public class VehiclePathFollower : IExposable
         path.Clear();
         pathIndex = 0;
         moving = false;
+        reversing = false;
     }
 
     public void Tick(int delta)
@@ -129,6 +145,8 @@ public class VehiclePathFollower : IExposable
 
         VehicleProperties props = vehicle.Props;
         float dt = delta / 60f;
+        float maxTurn = props.turnSpeed * dt;
+        float step = props.moveSpeed * dt;
 
         Vector3 target = path[pathIndex].ToVector3Shifted();
         Vector3 to = target - pos;
@@ -143,31 +161,75 @@ public class VehiclePathFollower : IExposable
         }
 
         float desired = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
-        float maxTurn = props.turnSpeed * dt;
-        heading += Mathf.Clamp(Mathf.DeltaAngle(heading, desired), -maxTurn, maxTurn);
-        heading = Mathf.Repeat(heading, 360f);
+        float deltaAngle = Mathf.DeltaAngle(heading, desired);
 
-        // Pivot in place until roughly facing the waypoint, then steer straight at it.
-        // Translating while badly misaligned makes the vehicle orbit the waypoint.
-        if (Mathf.Abs(Mathf.DeltaAngle(heading, desired)) <= 15f)
+        if (Mathf.Abs(deltaAngle) <= ForwardAlignThreshold)
         {
-            float step = props.moveSpeed * dt;
+            // Facing the waypoint: steer out the last few degrees and drive forward.
+            reversing = false;
+            heading += Mathf.Clamp(deltaAngle, -maxTurn, maxTurn);
+            heading = Mathf.Repeat(heading, 360f);
+
             Vector3 dir = new Vector3(to.x, 0f, to.z);
             if (dir.sqrMagnitude > 1e-6f)
             {
                 dir.Normalize();
             }
             pos += dir * step;
-
-            if ((pos - target).sqrMagnitude <= step * step)
+            if (TryArrive(target, step))
             {
-                pos = new Vector3(target.x, 0f, target.z);
-                Advance();
                 return;
             }
         }
+        else if (Mathf.Abs(deltaAngle) > ReverseAngleThreshold && (reversing || !CanRotateInPlace(desired)))
+        {
+            // The waypoint is behind us and there is no room to pivot (e.g. a tight garage):
+            // back straight out along the current heading instead of turning through the walls.
+            // Once reversing, commit to it until the waypoint is no longer behind, otherwise
+            // regaining room mid-back-out would pivot us toward the backing direction.
+            reversing = true;
+            Vector3 forward = new Vector3(Mathf.Sin(heading * Mathf.Deg2Rad), 0f, Mathf.Cos(heading * Mathf.Deg2Rad));
+            pos -= forward * step;
+            if (TryArrive(target, step))
+            {
+                return;
+            }
+        }
+        else
+        {
+            // Pivot in place until roughly facing the waypoint.
+            reversing = false;
+            heading += Mathf.Clamp(deltaAngle, -maxTurn, maxTurn);
+            heading = Mathf.Repeat(heading, 360f);
+        }
 
         UpdateCell();
+    }
+
+    private bool TryArrive(Vector3 target, float step)
+    {
+        if ((pos - target).sqrMagnitude <= step * step)
+        {
+            pos = new Vector3(target.x, 0f, target.z);
+            Advance();
+            return true;
+        }
+        return false;
+    }
+
+    private bool CanRotateInPlace(float desiredHeading)
+    {
+        Map map = vehicle.Map;
+        if (map == null)
+        {
+            return true;
+        }
+        VehiclePathingManager manager = map.GetComponent<VehiclePathingManager>();
+        if (manager == null)
+        {
+            return true;
+        }
+        return manager.CanRotateInPlace(vehicle.def, vehicle.Position, heading, desiredHeading);
     }
 
     private void Advance()

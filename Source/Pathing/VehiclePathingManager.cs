@@ -236,6 +236,51 @@ public sealed class VehiclePathingManager : MapComponent
         return grid;
     }
 
+    /// <summary>
+    /// True if the body fits at <paramref name="cell"/> for every orientation bucket swept
+    /// between the two headings. Used to decide whether an in-place pivot is safe; if it is
+    /// not (e.g. a tight garage), the follower backs out instead of turning through the walls.
+    /// Uses the already-baked grid and never triggers a rebuild.
+    /// </summary>
+    public bool CanRotateInPlace(ThingDef def, IntVec3 cell, float fromHeading, float toHeading)
+    {
+        if (!grids.TryGetValue(def, out VehicleNavigationGrid grid))
+        {
+            return true;
+        }
+        if (!cell.InBounds(map))
+        {
+            return false;
+        }
+
+        int n = grid.buckets;
+        int cellIndex = map.cellIndices.CellToIndex(cell);
+        int from = HeadingToBucket(fromHeading, n);
+        int to = HeadingToBucket(toHeading, n);
+        int diff = ((to - from) % n + n) % n;
+        int step = diff <= n / 2 ? 1 : -1;
+        int b = from;
+        for (int guard = 0; guard <= n; guard++)
+        {
+            if (grid.blocked[cellIndex * n + b] != 0)
+            {
+                return false;
+            }
+            if (b == to)
+            {
+                return true;
+            }
+            b = ((b + step) % n + n) % n;
+        }
+        return true;
+    }
+
+    private static int HeadingToBucket(float heading, int buckets)
+    {
+        int b = Mathf.RoundToInt(heading / (360f / buckets));
+        return ((b % buckets) + buckets) % buckets;
+    }
+
     private void LogFailure(IntVec3 start, IntVec3 goal, int startCell, VehicleNavigationGrid grid)
     {
         string startBuckets = string.Empty;
