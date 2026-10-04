@@ -54,10 +54,10 @@ public struct BuildBlockedGridJob : IJobParallelFor {
             }
 
             var idx = x + z * sizeX;
-            if (pathGrid[idx] >= 10000 || fenceGrid[idx] >= 10000) {
-                value = 1;
-                break;
-            }
+            if (pathGrid[idx] < 10000 && fenceGrid[idx] < 10000) continue;
+
+            value = 1;
+            break;
         }
 
         blocked[index] = value;
@@ -144,6 +144,16 @@ public struct FindPathJob : IJob {
     public void Execute() {
         outLength[0] = 0;
 
+        // The vehicle is already on startCell; clipping can leave the body fitting nowhere there,
+        // so allow it to step out to a valid neighbor rather than being permanently stuck.
+        var startWedged = true;
+        for (var k = 0; k < 8; k++) {
+            if (blocked[startCell * buckets + k] != 0) continue;
+
+            startWedged = false;
+            break;
+        }
+
         var heapCount = 0;
         visitStamp[startCell] = generation;
         gScore[startCell] = 0;
@@ -168,7 +178,7 @@ public struct FindPathJob : IJob {
             }
 
             for (var k = 0; k < 8; k++) {
-                if (blocked[cell * buckets + k] != 0) continue;
+                if (blocked[cell * buckets + k] != 0 && !(cell == startCell && startWedged)) continue;
 
                 var d = dirs[k];
                 var nx = cx + d.x;
@@ -186,11 +196,11 @@ public struct FindPathJob : IJob {
 
                 var step = (k & 1) == 0 ? baseMoveCost : baseMoveCost * 1414 / 1000;
                 var ncost = gScore[cell] + step + cost[ncell];
-                if (ncost < gScore[ncell]) {
-                    gScore[ncell] = ncost;
-                    cameFrom[ncell] = cell;
-                    Push(ref heapCount, Key(ncost + Heuristic(ncell), ncell));
-                }
+                if (ncost >= gScore[ncell]) continue;
+
+                gScore[ncell] = ncost;
+                cameFrom[ncell] = cell;
+                Push(ref heapCount, Key(ncost + Heuristic(ncell), ncell));
             }
         }
 
@@ -211,15 +221,18 @@ public struct FindPathJob : IJob {
         var dz = cz > gz ? cz - gz : gz - cz;
         var mn = dx < dz ? dx : dz;
         var mx = dx > dz ? dx : dz;
-        // Octile distance, scaled down so it stays admissible against terrain costs.
-        return baseMoveCost * (mx + mn * 414 / 1000);
+        // Octile distance using the same integer step costs as the search, so it stays consistent
+        // (a separately floored diagonal term can exceed a diagonal step and cycle cameFrom).
+        var diagonal = baseMoveCost * 1414 / 1000;
+        return baseMoveCost * (mx - mn) + diagonal * mn;
     }
 
     private void Push(ref int count, long key) {
         if (count >= heapCapacity) return;
 
-        heap[count] = key;
-        var i = count++;
+        var i = count;
+        heap[i] = key;
+        count += 1;
         while (i > 0) {
             var p = (i - 1) >> 1;
             if (heap[p] <= heap[i]) break;
