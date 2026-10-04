@@ -60,8 +60,7 @@ public class Vehicle : ThingWithComps {
     public override void DynamicDrawPhaseAt(DrawPhase phase, Vector3 drawLoc, bool flip = false) {
         if (phase != DrawPhase.Draw) return;
 
-        // The directional sprite is chosen from Thing.Rotation; the leftover angle is
-        // passed as extraRotation so the body still turns continuously.
+        // Pass the leftover angle so the body keeps turning between the four sprites.
         var heading = follower.Heading;
         var rot = Rotation;
         Graphic.Draw(drawLoc, rot, this, heading - rot.AsAngle);

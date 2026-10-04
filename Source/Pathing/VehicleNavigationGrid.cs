@@ -13,18 +13,16 @@ namespace Axle.Pathing;
 /// vehicle of that type.
 /// </summary>
 public sealed class VehicleNavigationGrid : IDisposable {
-    private readonly ThingDef def;
     private NativeArray<int2> offsets;
     private NativeArray<int> bucketStart;
     private NativeArray<int> bucketCount;
     private bool built;
-    private readonly HashSet<int> anchors = new();
+    private readonly HashSet<int> anchors = [];
 
     public readonly int buckets;
     public NativeArray<byte> blocked;
 
     public VehicleNavigationGrid(ThingDef def, int buckets) {
-        this.def = def;
         this.buckets = buckets;
         ComputeOffsets(def.size, buckets, out offsets, out bucketStart, out bucketCount);
     }
@@ -50,16 +48,6 @@ public sealed class VehicleNavigationGrid : IDisposable {
         };
         job.Schedule(cells * buckets, 256).Complete();
         built = true;
-
-        var blockedCount = 0;
-        foreach (var t in blocked) {
-            if (t != 0) {
-                blockedCount += 1;
-            }
-        }
-
-        Log.Message(
-            $"[Axle] Nav grid {def.defName} size={def.size} buckets={buckets} blocked={blockedCount}/{blocked.Length}");
     }
 
     public void Rebuild(Map map) {

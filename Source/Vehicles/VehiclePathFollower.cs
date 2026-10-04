@@ -302,7 +302,6 @@ public class VehiclePathFollower : IExposable {
             if (!manager.CanRotateInPlace(vehicle.def, pre, arrival, rot.AsAngle)) continue;
             if (!manager.CanRotateInPlace(vehicle.def, pre, arrival + 180f, rot.AsAngle)) continue;
 
-            // Drop the start cell so we don't turn back toward our own cell center.
             if (path.Count > 0 && path[0] == vehicle.Position) {
                 path.RemoveAt(0);
             }
@@ -352,7 +351,6 @@ public class VehiclePathFollower : IExposable {
             path.Clear();
         }
 
-        // Drop the start cell so we don't turn back toward our own cell center.
         if (path.Count > 0 && path[0] == vehicle.Position) {
             path.RemoveAt(0);
         }
