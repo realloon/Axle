@@ -25,19 +25,21 @@ public class VehiclePathFollower : IExposable {
 
     private readonly List<byte> actions = [];
     private readonly List<IntVec3> cells = [];
+    private readonly List<float> headings = [];
     private readonly Vehicle vehicle = null!;
     private Vector3 pos;
     private float heading;
+    private float actionStartHeading;
     private int bucket;
     private Vector3 actionTarget;
     private int actionIndex;
     private bool moving;
     private bool parking;
     private IntVec3 parkGoal;
-    private Rot4 parkRot;
     private bool hasPending;
     private IntVec3 pendingGoal;
     private IntVec3 moveGoal = IntVec3.Invalid;
+    private IntVec3 planStart;
     private readonly List<Hold> holds = new();
     private Vector3 smoothedPos;
     private int lastTweenFrame = -1;
@@ -89,14 +91,17 @@ public class VehiclePathFollower : IExposable {
     public void Init() {
         pos = vehicle.Position.ToVector3Shifted();
         heading = 0f;
+        actionStartHeading = 0f;
         bucket = 0;
         actions.Clear();
         cells.Clear();
+        headings.Clear();
         actionIndex = 0;
         moving = false;
         parking = false;
         hasPending = false;
         moveGoal = IntVec3.Invalid;
+        planStart = vehicle.Position;
         holds.Clear();
         smoothedPos = pos;
         lastTweenFrame = -1;
@@ -118,7 +123,7 @@ public class VehiclePathFollower : IExposable {
         manager.RequestPath(this, vehicle, goal);
     }
 
-    public void SetParkOrder(IntVec3 goal, Rot4 rot) {
+    public void SetParkOrder(IntVec3 goal, int parkBucket) {
         var map = vehicle.Map;
         if (map == null) return;
 
@@ -128,7 +133,7 @@ public class VehiclePathFollower : IExposable {
             return;
         }
 
-        if (!manager.CanPark(vehicle, goal, rot)) {
+        if (!manager.CanPark(vehicle, goal, parkBucket)) {
             Messages.Message("Axle: the vehicle does not fit there.", MessageTypeDefOf.RejectInput, historical: false);
             return;
         }
@@ -136,8 +141,7 @@ public class VehiclePathFollower : IExposable {
         // Parking is just a plan to a pose: reach the spot facing the chosen orientation. The planner
         // decides how to get there (drive or reverse in, line up outside, turn on the spot).
         var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
-        var bucket = Mathf.RoundToInt(rot.AsAngle / (360f / buckets));
-        bucket = (bucket % buckets + buckets) % buckets;
+        parkBucket = (parkBucket % buckets + buckets) % buckets;
 
         holds.Clear();
         moving = false;
@@ -148,17 +152,18 @@ public class VehiclePathFollower : IExposable {
         moveGoal = IntVec3.Invalid;
         parking = true;
         parkGoal = goal;
-        parkRot = rot;
-        manager.ClaimPark(vehicle, goal, rot);
-        manager.RequestPath(this, vehicle, goal, bucket);
+        manager.ClaimPark(vehicle, goal, parkBucket);
+        manager.RequestPath(this, vehicle, goal, parkBucket);
     }
 
-    public void OnPlanFound(IntVec3 goal, List<byte> plan, List<IntVec3> planCells, bool found) {
+    public void OnPlanFound(IntVec3 goal, List<byte> plan, List<IntVec3> planCells, List<float> planHeadings,
+        bool found) {
         if (!hasPending || goal != pendingGoal) return;
         hasPending = false;
 
         actions.Clear();
         cells.Clear();
+        headings.Clear();
         actionIndex = 0;
         moving = false;
         holds.Clear();
@@ -175,8 +180,28 @@ public class VehiclePathFollower : IExposable {
 
         actions.AddRange(plan);
         cells.AddRange(planCells);
+        headings.AddRange(planHeadings);
+        planStart = vehicle.Position;
         var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
-        bucket = Bucket(360f / buckets, buckets);
+        var bucketStep = 360f / buckets;
+        bucket = Bucket(bucketStep, buckets);
+
+        // An eight-way route assumes the vehicle already faces the bucket its search started from. If
+        // it does not (a re-plan caught the vehicle mid-shortcut on an arbitrary heading), make the
+        // approach to that bucket an explicit, validated action instead of silently rounding it away.
+        if (actions.Count > 0 && actions[0] != VehicleAction.RotateTo) {
+            var startAngle = bucket * bucketStep;
+            if (Mathf.Abs(Mathf.DeltaAngle(heading, startAngle)) > 0.5f) {
+                var entryManager = vehicle.Map?.GetComponent<VehiclePathingManager>();
+                if (entryManager != null &&
+                    entryManager.ValidateRotate(vehicle, vehicle.Position, heading, startAngle)) {
+                    actions.Insert(0, VehicleAction.RotateTo);
+                    cells.Insert(0, vehicle.Position);
+                    headings.Insert(0, startAngle);
+                }
+            }
+        }
+
         moving = actions.Count > 0;
         if (moving) {
             Latch();
@@ -196,7 +221,8 @@ public class VehiclePathFollower : IExposable {
         if (IsHeld() || ReplanIfBlocked()) return;
 
         var dt = delta / 60f;
-        if (actions[actionIndex] is VehicleAction.Forward or VehicleAction.Backward) {
+        if (actions[actionIndex] is VehicleAction.Forward or VehicleAction.Backward or VehicleAction.DriveTo
+            or VehicleAction.ReverseTo) {
             Drive(dt);
         } else {
             Rotate(dt);
@@ -208,16 +234,21 @@ public class VehiclePathFollower : IExposable {
     private void Rotate(float dt) {
         var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
         var step = 360f / buckets;
-        var targetBucket = actions[actionIndex] == VehicleAction.TurnLeft
-            ? (bucket + 1) % buckets
-            : (bucket + buckets - 1) % buckets;
-        var target = targetBucket * step;
+        float target;
+        if (actions[actionIndex] == VehicleAction.RotateTo) {
+            target = headings[actionIndex];
+        } else {
+            var targetBucket = actions[actionIndex] == VehicleAction.TurnLeft
+                ? (bucket + 1) % buckets
+                : (bucket + buckets - 1) % buckets;
+            target = targetBucket * step;
+        }
 
         var delta = Mathf.DeltaAngle(heading, target);
         var maxTurn = vehicle.props.turnSpeed * dt;
         if (Mathf.Abs(delta) <= Mathf.Max(maxTurn, 0.01f)) {
             heading = Mathf.Repeat(target, 360f);
-            bucket = targetBucket;
+            bucket = Bucket(step, buckets);
             Advance();
             return;
         }
@@ -233,8 +264,11 @@ public class VehiclePathFollower : IExposable {
 
         if (dist <= step || dist < 0.0001f) {
             pos = new Vector3(actionTarget.x, 0f, actionTarget.z);
-            var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
-            heading = Mathf.Repeat(bucket * (360f / buckets), 360f);
+            if (actions[actionIndex] is VehicleAction.Forward or VehicleAction.Backward) {
+                var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+                heading = Mathf.Repeat(bucket * (360f / buckets), 360f);
+            }
+
             Advance();
             return;
         }
@@ -249,10 +283,17 @@ public class VehiclePathFollower : IExposable {
     /// vehicle and it would drive forever.
     /// </summary>
     private void Latch() {
+        actionStartHeading = heading;
+        var action = actions[actionIndex];
+        if (action is VehicleAction.DriveTo or VehicleAction.ReverseTo) {
+            actionTarget = cells[actionIndex].ToVector3Shifted();
+            return;
+        }
+
         var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
         var angle = bucket * (360f / buckets) * Mathf.Deg2Rad;
         var offset = new Vector3(Mathf.RoundToInt(Mathf.Sin(angle)), 0f, Mathf.RoundToInt(Mathf.Cos(angle)));
-        actionTarget = actions[actionIndex] == VehicleAction.Forward ? pos + offset : pos - offset;
+        actionTarget = action == VehicleAction.Forward ? pos + offset : pos - offset;
     }
 
     private int Bucket(float step, int buckets) {
@@ -278,6 +319,7 @@ public class VehiclePathFollower : IExposable {
         parking = false;
         actions.Clear();
         cells.Clear();
+        headings.Clear();
         actionIndex = 0;
         moving = false;
         vehicle.Map?.GetComponent<VehiclePathingManager>()?.ReleasePark(vehicle);
@@ -298,15 +340,28 @@ public class VehiclePathFollower : IExposable {
     }
 
     private bool NextActionValid(VehiclePathingManager manager) {
+        // Validate an action from the cell the plan started it from, never from the live cell: the
+        // moment a drive crosses its cell border, vehicle.Position flips to the landing cell, and
+        // checking from there would test the *next* action (usually a legal one, but off the end of
+        // the route at the last step, where it reads as a wall and re-plans a completed move).
+        var origin = actionIndex > 0 ? cells[actionIndex - 1] : planStart;
         var action = actions[actionIndex];
+        if (action is VehicleAction.DriveTo or VehicleAction.ReverseTo) {
+            return manager.ValidateDrive(vehicle, origin, cells[actionIndex], headings[actionIndex]);
+        }
+
         if (action is VehicleAction.Forward or VehicleAction.Backward) {
-            return manager.CanDrive(vehicle, vehicle.Position, bucket, action == VehicleAction.Forward);
+            return manager.CanDrive(vehicle, origin, bucket, action == VehicleAction.Forward);
+        }
+
+        if (action == VehicleAction.RotateTo) {
+            return manager.ValidateRotate(vehicle, origin, actionStartHeading, headings[actionIndex]);
         }
 
         var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
         var step = 360f / buckets;
         var to = action == VehicleAction.TurnLeft ? (bucket + 1) % buckets : (bucket + buckets - 1) % buckets;
-        return manager.CanRotateInPlace(vehicle, vehicle.Position, bucket * step, to * step);
+        return manager.CanRotateInPlace(vehicle, origin, bucket * step, to * step);
     }
 
     private bool Replan(VehiclePathingManager manager) {
@@ -316,6 +371,7 @@ public class VehiclePathFollower : IExposable {
         pendingGoal = moveGoal;
         actions.Clear();
         cells.Clear();
+        headings.Clear();
         actionIndex = 0;
         moving = false;
         manager.RequestPath(this, vehicle, moveGoal);
@@ -368,6 +424,7 @@ public class VehiclePathFollower : IExposable {
 
         actions.Clear();
         cells.Clear();
+        headings.Clear();
         actionIndex = 0;
         moving = false;
         hasPending = false;

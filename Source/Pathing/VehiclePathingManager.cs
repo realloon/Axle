@@ -12,6 +12,8 @@ namespace Axle.Pathing;
 /// Per-map pathing service. Owns the baked per-type navigation grids, a stable snapshot of the
 /// live path grids, and a small set of reusable A* jobs. Moves are enqueued and scheduled one at
 /// a time so worker threads do the work instead of the main thread waiting on it.
+/// Reachability is decided only by the eight-way motion search: the arbitrary-angle shortcut is an
+/// optimiser over an existing route and never grants access to a cell that search could not reach.
 /// </summary>
 [UsedImplicitly]
 public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
@@ -19,8 +21,18 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     private readonly Queue<PathRequest> pending = new();
     private readonly List<IntVec3> deliveredPath = new();
     private readonly List<byte> deliveredActions = new();
+    private readonly List<float> deliveredHeadings = new();
 
     private const int SearchBuckets = 8;
+    private const int ShortcutLookahead = 32;
+
+    private readonly List<IntVec3> footprintScratch = new();
+    private readonly List<IntVec3> routeScratch = new();
+    private readonly HashSet<int> claimScratch = new();
+    private readonly HashSet<int> otherScratch = new();
+    private readonly List<byte> shortActions = new();
+    private readonly List<IntVec3> shortCells = new();
+    private readonly List<float> shortHeadings = new();
 
     private NativeArray<int2> dirs;
     private NativeArray<int> costSnapshot;
@@ -105,33 +117,35 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     }
 
     /// <summary>
-    /// Whether <paramref name="vehicle"/> may take the spot at <paramref name="cell"/> oriented
-    /// <paramref name="rot"/>: it must fit the static world (terrain + stopped vehicles), not
+    /// Whether <paramref name="vehicle"/> may take the spot at <paramref name="cell"/> facing
+    /// <paramref name="bucket"/>: it must fit the static world (terrain + stopped vehicles), not
     /// overlap a moving vehicle, and not collide with a spot another vehicle already claimed.
     /// </summary>
-    public bool CanPark(Vehicle vehicle, IntVec3 cell, Rot4 rot) {
-        if (!CanFit(vehicle, cell, rot)) return false;
+    public bool CanPark(Vehicle vehicle, IntVec3 cell, int bucket) {
+        if (!CanFit(vehicle, cell, bucket)) return false;
 
-        var body = GenAdj.OccupiedRect(cell, rot, vehicle.def.size);
+        var step = 360f / Mathf.Max(1, vehicle.props.orientationBuckets);
+        FootprintIndices(vehicle.def.size, bucket * step, cell, claimScratch);
 
         foreach (var v in vehicles) {
             if (v == vehicle || !v.Spawned || !v.follower.Moving) continue;
-            if (body.Overlaps(v.OccupiedRect())) return false;
+            foreach (var c in v.OccupiedRect()) {
+                if (c.InBounds(map) && claimScratch.Contains(map.cellIndices.CellToIndex(c))) return false;
+            }
         }
 
         foreach (var kv in claims) {
             if (kv.Key == vehicle || !kv.Key.Spawned) continue;
-            if (GenAdj.OccupiedRect(cell, rot, vehicle.def.size)
-                .Overlaps(GenAdj.OccupiedRect(kv.Value.cell, kv.Value.rot, kv.Key.def.size))) {
-                return false;
-            }
+            var otherStep = 360f / Mathf.Max(1, kv.Key.props.orientationBuckets);
+            FootprintIndices(kv.Key.def.size, kv.Value.bucket * otherStep, kv.Value.cell, otherScratch);
+            if (claimScratch.Overlaps(otherScratch)) return false;
         }
 
         return true;
     }
 
-    public void ClaimPark(Vehicle vehicle, IntVec3 cell, Rot4 rot) {
-        claims[vehicle] = new ParkClaim { cell = cell, rot = rot };
+    public void ClaimPark(Vehicle vehicle, IntVec3 cell, int bucket) {
+        claims[vehicle] = new ParkClaim { cell = cell, bucket = bucket };
     }
 
     public void ReleasePark(Vehicle vehicle) {
@@ -327,16 +341,27 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     }
 
     private void DeliverActive() {
+        // A negative length is a failed search; zero or more is a route. Zero actions means the
+        // vehicle already stands on the goal, which is arrival, not a failure.
         var length = asyncScratch.outLength[0];
+        var found = length >= 0;
         deliveredPath.Clear();
         deliveredActions.Clear();
+        deliveredHeadings.Clear();
         for (var i = 0; i < length; i++) {
             deliveredPath.Add(map.cellIndices.IndexToCell(asyncScratch.outPath[i]));
             deliveredActions.Add(asyncScratch.outActions[i]);
+            deliveredHeadings.Add(0f);
         }
 
-        activeRequest.follower.OnPlanFound(activeRequest.goal, deliveredActions, deliveredPath, length > 0);
-        if (length > 0 && activeRequest.vehicle is { Spawned: true }) {
+        if (found && deliveredActions.Count > 0 && activeRequest.vehicle is { Spawned: true }) {
+            ShortenPath(activeRequest.vehicle, activeRequest.goal, activeRequest.goalHeading, deliveredActions,
+                deliveredPath, deliveredHeadings);
+        }
+
+        activeRequest.follower.OnPlanFound(activeRequest.goal, deliveredActions, deliveredPath, deliveredHeadings,
+            found);
+        if (length > 0 && activeRequest.vehicle is { Spawned: true } && deliveredActions.Count > 0) {
             ScheduleRoute(activeRequest.vehicle);
         }
 
@@ -430,24 +455,39 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     }
 
     /// <summary>
-    /// True if the body at <paramref name="cell"/> oriented <paramref name="rot"/> fits the static
+    /// True if the body at <paramref name="cell"/> facing <paramref name="bucket"/> fits the static
     /// world: impassable terrain plus vehicles that have stopped (which act as walls).
     /// </summary>
-    public bool CanFit(Vehicle vehicle, IntVec3 cell, Rot4 rot) {
+    public bool CanFit(Vehicle vehicle, IntVec3 cell, int bucket) {
         if (!cell.InBounds(map)) return false;
+
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        bucket = (bucket % buckets + buckets) % buckets;
 
         if (grids.TryGetValue(vehicle.def, out var grid)) {
             var n = grid.buckets;
-            var bucket = rot.AsInt * (n / 4) % n;
             if (grid.blocked[map.cellIndices.CellToIndex(cell) * n + bucket] != 0) return false;
         }
 
         // Parked vehicles are walls: the requested footprint must not cover a parked cell.
-        foreach (var c in GenAdj.OccupiedRect(cell, rot, vehicle.def.size)) {
-            if (ParkedAt(vehicle, c)) return false;
+        footprintScratch.Clear();
+        OrientedFootprint(vehicle.def.size, bucket * (360f / buckets), footprintScratch);
+        foreach (var offset in footprintScratch) {
+            if (ParkedAt(vehicle, cell + offset)) return false;
         }
 
         return true;
+    }
+
+    /// <summary>Cell indices a body of <paramref name="size"/> covers when centred on <paramref name="cell"/> at <paramref name="heading"/>.</summary>
+    private void FootprintIndices(IntVec2 size, float heading, IntVec3 cell, HashSet<int> into) {
+        into.Clear();
+        footprintScratch.Clear();
+        OrientedFootprint(size, heading, footprintScratch);
+        foreach (var offset in footprintScratch) {
+            var c = cell + offset;
+            if (c.InBounds(map)) into.Add(map.cellIndices.CellToIndex(c));
+        }
     }
 
     /// <summary>
@@ -628,6 +668,223 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return (b % buckets + buckets) % buckets;
     }
 
+    /// <summary>
+    /// True when the body travels straight from the centre of <paramref name="from"/> to the centre of
+    /// <paramref name="to"/> facing <paramref name="heading"/> without covering impassable terrain or a
+    /// parked vehicle. Same cell-centre model as the baked tables, but usable at an arbitrary heading.
+    /// </summary>
+    public bool ValidateDrive(Vehicle vehicle, IntVec3 from, IntVec3 to, float heading) {
+        var a = from.ToVector3Shifted();
+        var b = to.ToVector3Shifted();
+        var dx = b.x - a.x;
+        var dz = b.z - a.z;
+        var steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(dx * dx + dz * dz) / 0.25f));
+        for (var i = 0; i <= steps; i++) {
+            var t = i / (float)steps;
+            if (!FootprintClear(vehicle, heading, a.x + dx * t, a.z + dz * t)) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// True when the body can pivot in place between two headings: the exact start and end poses plus
+    /// every orientation bucket swept between them. For bucket-aligned turns that is the accepted
+    /// 21-cell rule; an arbitrary end heading is additionally checked where the body actually rests.
+    /// </summary>
+    public bool ValidateRotate(Vehicle vehicle, IntVec3 cell, float fromHeading, float toHeading) {
+        var center = cell.ToVector3Shifted();
+        if (!FootprintClear(vehicle, fromHeading, center.x, center.z)) return false;
+        if (!FootprintClear(vehicle, toHeading, center.x, center.z)) return false;
+        return CanRotateInPlace(vehicle, cell, fromHeading, toHeading);
+    }
+
+    private bool FootprintClear(Vehicle vehicle, float heading, float cx, float cz) {
+        footprintScratch.Clear();
+        OrientedFootprintAt(vehicle.def.size, heading, cx, cz, footprintScratch);
+        foreach (var cell in footprintScratch) {
+            if (!TerrainClear(cell)) return false;
+            if (ParkedAt(vehicle, cell)) return false;
+        }
+
+        return true;
+    }
+
+    private bool TerrainClear(IntVec3 cell) {
+        if (!cell.InBounds(map)) return false;
+
+        var idx = map.cellIndices.CellToIndex(cell);
+        return map.pathing.Normal.pathGrid.Grid_Unsafe[idx] < 10000 &&
+               map.pathing.FenceBlocked.pathGrid.Grid_Unsafe[idx] < 10000;
+    }
+
+    /// <summary>
+    /// Rewrites an eight-way route into fewer straight runs at arbitrary headings, each validated with
+    /// the collision model the follower later re-checks. Every leg replaces a fully executable run and
+    /// the route still starts and ends on a search pose (a cell centre facing a bucket, or the park
+    /// heading), so the planner and the executor never disagree about where the vehicle is. This is an
+    /// optimiser only: it runs on an existing eight-way route and never changes which cells are reachable.
+    /// </summary>
+    private void ShortenPath(Vehicle vehicle, IntVec3 goal, int goalHeading, List<byte> actions, List<IntVec3> cells,
+        List<float> headings) {
+        routeScratch.Clear();
+        routeScratch.Add(vehicle.Position);
+        foreach (var cell in cells) {
+            if (cell != routeScratch[^1]) routeScratch.Add(cell);
+        }
+
+        if (routeScratch.Count < 2) return;
+
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var step = 360f / buckets;
+        var goalAngle = goalHeading >= 0 ? goalHeading * step : -1f;
+
+        shortActions.Clear();
+        shortCells.Clear();
+        shortHeadings.Clear();
+
+        var curCell = routeScratch[0];
+        var curHeading = vehicle.follower.Heading;
+        var cursor = 1;
+        var ok = true;
+        while (cursor < routeScratch.Count) {
+            var last = routeScratch.Count - 1;
+            var best = -1;
+            var line = 0f;
+            var reverse = false;
+            var limit = Mathf.Min(last, cursor + ShortcutLookahead);
+            for (var j = limit; j >= cursor; j--) {
+                var target = routeScratch[j];
+                var final = j == last;
+                var angle = Mathf.Repeat(Mathf.Atan2(target.x - curCell.x, target.z - curCell.z) * Mathf.Rad2Deg, 360f);
+                if (TryLine(vehicle, curCell, curHeading, target, angle, final, goal, goalAngle)) {
+                    best = j;
+                    line = angle;
+                    break;
+                }
+
+                var back = Mathf.Repeat(angle + 180f, 360f);
+                if (TryLine(vehicle, curCell, curHeading, target, back, final, goal, goalAngle)) {
+                    best = j;
+                    line = back;
+                    reverse = true;
+                    break;
+                }
+            }
+
+            if (best < 0) {
+                // No straight run works from here, so drop the whole shortcut: the base route is the
+                // only version of this route whose poses the follower is guaranteed to verify.
+                ok = false;
+                break;
+            }
+
+            if (Mathf.Abs(Mathf.DeltaAngle(curHeading, line)) > 0.5f) {
+                shortActions.Add(VehicleAction.RotateTo);
+                shortCells.Add(curCell);
+                shortHeadings.Add(line);
+                curHeading = line;
+            }
+
+            shortActions.Add(reverse ? VehicleAction.ReverseTo : VehicleAction.DriveTo);
+            shortCells.Add(routeScratch[best]);
+            shortHeadings.Add(line);
+            curCell = routeScratch[best];
+            cursor = best + 1;
+        }
+
+        if (!ok) return;
+
+        // Arbitrary headings live only inside a leg. End the route on a search pose — the park heading,
+        // or a bucket the body can legally pivot into — so the next order, and any re-plan, starts from
+        // a heading the eight-way search can represent.
+        if (goalHeading >= 0) {
+            if (shortActions.Count > 0 && Mathf.Abs(Mathf.DeltaAngle(curHeading, goalAngle)) > 0.5f &&
+                ValidateRotate(vehicle, curCell, curHeading, goalAngle)) {
+                shortActions.Add(VehicleAction.RotateTo);
+                shortCells.Add(curCell);
+                shortHeadings.Add(goalAngle);
+            }
+        } else if (shortActions.Count > 0 && NearestEntryAngle(vehicle, curCell, curHeading, out var entryAngle) &&
+                   Mathf.Abs(Mathf.DeltaAngle(curHeading, entryAngle)) > 0.5f) {
+            shortActions.Add(VehicleAction.RotateTo);
+            shortCells.Add(curCell);
+            shortHeadings.Add(entryAngle);
+        }
+
+        actions.Clear();
+        cells.Clear();
+        headings.Clear();
+        actions.AddRange(shortActions);
+        cells.AddRange(shortCells);
+        headings.AddRange(shortHeadings);
+    }
+
+    private bool TryLine(Vehicle vehicle, IntVec3 curCell, float curHeading, IntVec3 target, float angle, bool final,
+        IntVec3 goal, float goalAngle) {
+        if (!ValidateRotate(vehicle, curCell, curHeading, angle)) return false;
+        if (!ValidateDrive(vehicle, curCell, target, angle)) return false;
+        if (!final) return true;
+
+        // The route must be able to come to rest: a park on its goal heading, a move on some bucket
+        // the body can legally pivot into. Otherwise the vehicle would be stranded at an angle the
+        // eight-way search cannot start from.
+        return goalAngle < 0
+            ? NearestEntryAngle(vehicle, target, angle, out _)
+            : ValidateRotate(vehicle, goal, angle, goalAngle);
+    }
+
+    /// <summary>Nearest bucket, by angular distance, whose rest pose the body can legally pivot into.</summary>
+    private bool NearestEntryAngle(Vehicle vehicle, IntVec3 cell, float fromHeading, out float angle) {
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var step = 360f / buckets;
+        var baseBucket = HeadingToBucket(fromHeading, buckets);
+        for (var d = 0; d < buckets; d++) {
+            var cw = (baseBucket + d) % buckets;
+            var ccw = ((baseBucket - d) % buckets + buckets) % buckets;
+            if (ValidateRotate(vehicle, cell, fromHeading, cw * step)) {
+                angle = cw * step;
+                return true;
+            }
+
+            if (ccw != cw && ValidateRotate(vehicle, cell, fromHeading, ccw * step)) {
+                angle = ccw * step;
+                return true;
+            }
+        }
+
+        angle = 0f;
+        return false;
+    }
+
+    /// <summary>
+    /// Fills the cells whose centre falls inside a body of <paramref name="size"/> centred on the
+    /// (possibly fractional) map position (<paramref name="cx"/>, <paramref name="cz"/>).
+    /// </summary>
+    private static void OrientedFootprintAt(IntVec2 size, float heading, float cx, float cz, List<IntVec3> into) {
+        var halfW = size.x / 2f;
+        var halfH = size.z / 2f;
+        var r = Mathf.CeilToInt(Mathf.Sqrt(halfW * halfW + halfH * halfH)) + 2;
+        var a = heading * Mathf.Deg2Rad;
+        var c = Mathf.Cos(a);
+        var s = Mathf.Sin(a);
+        var baseX = Mathf.FloorToInt(cx);
+        var baseZ = Mathf.FloorToInt(cz);
+        for (var ox = -r; ox <= r; ox++) {
+            for (var oz = -r; oz <= r; oz++) {
+                var x = baseX + ox;
+                var z = baseZ + oz;
+                var rx = x + 0.5f - cx;
+                var rz = z + 0.5f - cz;
+                var u = rx * c - rz * s;
+                var v = rx * s + rz * c;
+                if (Mathf.Abs(u) <= halfW && Mathf.Abs(v) <= halfH) {
+                    into.Add(new IntVec3(x, 0, z));
+                }
+            }
+        }
+    }
+
     public override void MapRemoved() {
         if (hasActive) {
             activeHandle.Complete();
@@ -675,7 +932,7 @@ public struct PathRequest {
 
 public struct ParkClaim {
     public IntVec3 cell;
-    public Rot4 rot;
+    public int bucket;
 }
 
 /// <summary>Cells a parked vehicle covered, so the parked layer can be updated when it moves off.</summary>

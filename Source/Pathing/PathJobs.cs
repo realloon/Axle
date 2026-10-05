@@ -147,7 +147,7 @@ public struct FindPlanJob : IJob {
     public NativeArray<int> outLength;
 
     public void Execute() {
-        outLength[0] = 0;
+        outLength[0] = -1;
         if (startState / buckets >= sizeX * sizeZ) return;
 
         var heapCount = 0;
@@ -330,9 +330,13 @@ public struct FindPlanJob : IJob {
         // A valid chain must reach the start; otherwise the search's cameFrom was broken and the
         // route is garbage, so report no path instead of emitting a runaway plan.
         if (cur != startState) {
-            outLength[0] = 0;
+            outLength[0] = -1;
             return;
         }
+
+        // A chain of length one means the start already satisfies the goal: the walk below emits
+        // nothing, so outLength stays 0 — the caller reads that as "arrived" (an empty route), which
+        // is distinct from a failed search (negative length).
 
         // Walk the states forward and emit the action that produced each one.
         var prev = rawPath[n - 1];
@@ -371,6 +375,12 @@ public static class VehicleAction {
     public const byte TurnRight = 1;
     public const byte Forward = 2;
     public const byte Backward = 3;
+
+    /// <summary>Rotate in place to an exact heading, then translate along it — an arbitrary-angle shortcut leg.</summary>
+    public const byte RotateTo = 4;
+
+    public const byte DriveTo = 5;
+    public const byte ReverseTo = 6;
 }
 
 /// <summary>

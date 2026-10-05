@@ -22,14 +22,14 @@ public class Vehicle : ThingWithComps {
         follower = new VehiclePathFollower(this);
     }
 
-    public bool CanParkAt(IntVec3 cell, Rot4 rot) {
+    public bool CanParkAt(IntVec3 cell, int bucket) {
         var map = Map;
         if (map == null) {
             return false;
         }
 
         var manager = map.GetComponent<VehiclePathingManager>();
-        return manager == null || manager.CanPark(this, cell, rot);
+        return manager == null || manager.CanPark(this, cell, bucket);
     }
 
     public override Vector3 DrawPos {
