@@ -29,7 +29,7 @@ public class Vehicle : ThingWithComps {
         }
 
         var manager = map.GetComponent<VehiclePathingManager>();
-        return manager == null || manager.CanFit(def, cell, rot);
+        return manager == null || manager.CanPark(this, cell, rot);
     }
 
     public override Vector3 DrawPos {
@@ -48,7 +48,14 @@ public class Vehicle : ThingWithComps {
             follower.Init();
         }
 
-        map.GetComponent<VehiclePathingManager>()?.Precache(def, props);
+        var manager = map.GetComponent<VehiclePathingManager>();
+        manager?.Precache(def, props);
+        manager?.Register(this);
+    }
+
+    public override void DeSpawn(DestroyMode mode = DestroyMode.Vanish) {
+        Map?.GetComponent<VehiclePathingManager>()?.Unregister(this);
+        base.DeSpawn(mode);
     }
 
     protected override void Tick() {
@@ -106,15 +113,6 @@ public class Vehicle : ThingWithComps {
                 }
             },
         };
-
-        if (follower.Moving) {
-            yield return new Command_Action {
-                defaultLabel = "Stop",
-                defaultDesc = "Stop the vehicle.",
-                icon = TexCommand.ClearPrioritizedWork,
-                action = delegate { follower.Stop(); },
-            };
-        }
     }
 
     public override void ExposeData() {

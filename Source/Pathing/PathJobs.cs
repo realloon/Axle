@@ -112,6 +112,20 @@ public struct FindPathJob : IJob {
     public NativeArray<byte> walkable;
 
     [ReadOnly]
+    public NativeArray<byte> occupied;
+
+    public byte anyOccupied;
+
+    [ReadOnly]
+    public NativeArray<int2> offsets;
+
+    [ReadOnly]
+    public NativeArray<int> bucketStart;
+
+    [ReadOnly]
+    public NativeArray<int> bucketCount;
+
+    [ReadOnly]
     public NativeArray<int2> dirs;
 
     public int sizeX;
@@ -179,6 +193,7 @@ public struct FindPathJob : IJob {
 
             for (var k = 0; k < 8; k++) {
                 if (blocked[cell * buckets + k] != 0 && !(cell == startCell && startWedged)) continue;
+                if (BodyHitsOccupied(cx, cz, k)) continue;
 
                 var d = dirs[k];
                 var nx = cx + d.x;
@@ -187,6 +202,7 @@ public struct FindPathJob : IJob {
 
                 var ncell = nx + nz * sizeX;
                 if (blocked[ncell * buckets + k] != 0) continue;
+                if (BodyHitsOccupied(nx, nz, k)) continue;
 
                 if (visitStamp[ncell] != generation) {
                     visitStamp[ncell] = generation;
@@ -225,6 +241,22 @@ public struct FindPathJob : IJob {
         // (a separately floored diagonal term can exceed a diagonal step and cycle cameFrom).
         var diagonal = baseMoveCost * 1414 / 1000;
         return baseMoveCost * (mx - mn) + diagonal * mn;
+    }
+
+    private bool BodyHitsOccupied(int cx, int cz, int k) {
+        if (anyOccupied == 0) return false;
+
+        var start = bucketStart[k];
+        var count = bucketCount[k];
+        for (var i = 0; i < count; i++) {
+            var o = offsets[start + i];
+            var x = cx + o.x;
+            var z = cz + o.y;
+            if (x < 0 || x >= sizeX || z < 0 || z >= sizeZ) continue;
+            if (occupied[x + z * sizeX] != 0) return true;
+        }
+
+        return false;
     }
 
     private void Push(ref int count, long key) {
@@ -347,7 +379,7 @@ public struct FindPathJob : IJob {
                     var v = rx * sin + rz * cos;
                     if (!(math.abs(u) <= halfW) || !(math.abs(v) <= halfH)) continue;
 
-                    if (walkable[cz * sizeX + cx] == 0) return false;
+                    if (walkable[cz * sizeX + cx] == 0 || occupied[cz * sizeX + cx] != 0) return false;
                 }
             }
         }

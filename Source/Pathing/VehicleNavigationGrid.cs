@@ -13,9 +13,9 @@ namespace Axle.Pathing;
 /// vehicle of that type.
 /// </summary>
 public sealed class VehicleNavigationGrid : IDisposable {
-    private NativeArray<int2> offsets;
-    private NativeArray<int> bucketStart;
-    private NativeArray<int> bucketCount;
+    public NativeArray<int2> offsets;
+    public NativeArray<int> bucketStart;
+    public NativeArray<int> bucketCount;
     private bool built;
     private readonly HashSet<int> anchors = [];
 
