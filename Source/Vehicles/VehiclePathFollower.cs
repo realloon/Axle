@@ -1,14 +1,15 @@
-using RimWorld;
 using UnityEngine;
+using RimWorld;
 using Verse;
 using Axle.Pathing;
 
 namespace Axle.Vehicles;
 
 /// <summary>
-/// Continuous pose + waypoint follower for a single vehicle. Keeps a float position and a
-/// continuous heading (degrees, 0 = north, increasing toward east) and steers tank-style
-/// along the A* waypoints. Grid registration follows the integer cell the pose sits in.
+/// Executes a planned action sequence for one vehicle. It owns the continuous pose (a float position
+/// and heading in degrees, 0 = north) and replays exactly the actions the planner emitted — turn one
+/// orientation step, or drive one cell forward or backward — so it never invents motion of its own.
+/// Grid registration follows the integer cell the pose sits in.
 /// </summary>
 public class VehiclePathFollower : IExposable {
     /// <summary>Do not let our body overlap <see cref="other"/> near <see cref="crossing"/>.</summary>
@@ -22,41 +23,38 @@ public class VehiclePathFollower : IExposable {
         }
     }
 
-    private readonly List<IntVec3> path = [];
+    private readonly List<byte> actions = [];
+    private readonly List<IntVec3> cells = [];
     private readonly Vehicle vehicle = null!;
     private Vector3 pos;
     private float heading;
-    private int pathIndex;
-    private bool reversing;
+    private int bucket;
+    private Vector3 actionTarget;
+    private int actionIndex;
+    private bool moving;
     private bool parking;
-    private bool parkFinal;
     private IntVec3 parkGoal;
-    private IntVec3 prePark;
     private Rot4 parkRot;
-    private bool parkReverse;
-    private const float ForwardAlignThreshold = 15f;
-    private const float ReverseAngleThreshold = 90f;
-    private Vector3 smoothedPos;
-    private int lastTweenFrame = -1;
     private bool hasPending;
     private IntVec3 pendingGoal;
     private IntVec3 moveGoal = IntVec3.Invalid;
-    private long plannedTerrainRevision;
     private readonly List<Hold> holds = new();
+    private Vector3 smoothedPos;
+    private int lastTweenFrame = -1;
 
     public float Heading => heading;
-    public bool Moving { get; private set; }
-    public IReadOnlyList<IntVec3> Path => path;
-    public int PathIndex => pathIndex;
+    public bool Moving => moving;
+    public IReadOnlyList<IntVec3> Path => cells;
+    public int PathIndex => actionIndex;
 
     public void AddHold(Hold hold) {
         holds.Add(hold);
     }
 
     /// <summary>
-    /// Draw-time interpolated position. The logical <see cref="pos"/> is advanced once per
-    /// game tick; this eases toward it per frame so tick quantization and fast-forward do
-    /// not read as stutter (same idea as <see cref="PawnTweener"/>).
+    /// Draw-time interpolated position. The logical <see cref="pos"/> is advanced once per game tick;
+    /// this eases toward it per frame so tick quantization and fast-forward do not read as stutter
+    /// (same idea as <see cref="PawnTweener"/>).
     /// </summary>
     public Vector3 DrawPosition {
         get {
@@ -66,7 +64,7 @@ public class VehiclePathFollower : IExposable {
 
             lastTweenFrame = RealTime.frameCount;
 
-            if (!Moving && (smoothedPos - pos).sqrMagnitude < 0.0004f) {
+            if (!moving && (smoothedPos - pos).sqrMagnitude < 0.0004f) {
                 smoothedPos = pos;
                 return smoothedPos;
             }
@@ -91,12 +89,12 @@ public class VehiclePathFollower : IExposable {
     public void Init() {
         pos = vehicle.Position.ToVector3Shifted();
         heading = 0f;
-        path.Clear();
-        pathIndex = 0;
-        Moving = false;
-        reversing = false;
+        bucket = 0;
+        actions.Clear();
+        cells.Clear();
+        actionIndex = 0;
+        moving = false;
         parking = false;
-        parkFinal = false;
         hasPending = false;
         moveGoal = IntVec3.Invalid;
         holds.Clear();
@@ -105,71 +103,167 @@ public class VehiclePathFollower : IExposable {
     }
 
     public void SetDestination(IntVec3 goal) {
-        var map = vehicle.Map;
-
-        var manager = map?.GetComponent<VehiclePathingManager>();
+        var manager = vehicle.Map?.GetComponent<VehiclePathingManager>();
         if (manager == null) return;
 
+        holds.Clear();
+        moving = false;
+        actions.Clear();
+        actionIndex = 0;
         hasPending = true;
         pendingGoal = goal;
         moveGoal = goal;
         parking = false;
-        parkFinal = false;
         manager.ReleasePark(vehicle);
         manager.RequestPath(this, vehicle, goal);
     }
 
-    public void OnPathFound(IntVec3 goal, List<IntVec3> cells, bool found) {
+    public void SetParkOrder(IntVec3 goal, Rot4 rot) {
+        var map = vehicle.Map;
+        if (map == null) return;
+
+        var manager = map.GetComponent<VehiclePathingManager>();
+        if (manager == null) {
+            SetDestination(goal);
+            return;
+        }
+
+        if (!manager.CanPark(vehicle, goal, rot)) {
+            Messages.Message("Axle: the vehicle does not fit there.", MessageTypeDefOf.RejectInput, historical: false);
+            return;
+        }
+
+        // Parking is just a plan to a pose: reach the spot facing the chosen orientation. The planner
+        // decides how to get there (drive or reverse in, line up outside, turn on the spot).
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var bucket = Mathf.RoundToInt(rot.AsAngle / (360f / buckets));
+        bucket = (bucket % buckets + buckets) % buckets;
+
+        holds.Clear();
+        moving = false;
+        actions.Clear();
+        actionIndex = 0;
+        hasPending = true;
+        pendingGoal = goal;
+        moveGoal = IntVec3.Invalid;
+        parking = true;
+        parkGoal = goal;
+        parkRot = rot;
+        manager.ClaimPark(vehicle, goal, rot);
+        manager.RequestPath(this, vehicle, goal, bucket);
+    }
+
+    public void OnPlanFound(IntVec3 goal, List<byte> plan, List<IntVec3> planCells, bool found) {
         if (!hasPending || goal != pendingGoal) return;
         hasPending = false;
 
-        path.Clear();
-        pathIndex = 0;
-        Moving = false;
-        reversing = false;
+        actions.Clear();
+        cells.Clear();
+        actionIndex = 0;
+        moving = false;
         holds.Clear();
 
         if (!found) {
+            if (parking) {
+                parking = false;
+                vehicle.Map?.GetComponent<VehiclePathingManager>()?.ReleasePark(vehicle);
+            }
+
             Messages.Message("Axle: no path to target.", MessageTypeDefOf.RejectInput, historical: false);
             return;
         }
 
-        path.AddRange(cells);
-        // The A* path starts at the vehicle's current cell. Drop it so we steer from where we
-        // actually are, instead of turning back toward our own cell center.
-        if (path.Count > 0 && path[0] == vehicle.Position) {
-            path.RemoveAt(0);
+        actions.AddRange(plan);
+        cells.AddRange(planCells);
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        bucket = Bucket(360f / buckets, buckets);
+        moving = actions.Count > 0;
+        if (moving) {
+            Latch();
         }
 
-        Moving = path.Count > 0;
-        if (!Moving) {
-            path.Clear();
+        if (!moving) {
+            if (parking) {
+                FinishPark();
+            }
+
             return;
-        }
-
-        var manager = vehicle.Map?.GetComponent<VehiclePathingManager>();
-        if (manager != null) {
-            plannedTerrainRevision = manager.TerrainRevision;
         }
     }
 
     public void Tick(int delta) {
-        if (parking && parkFinal) {
-            TickParkFinal(delta);
+        if (!moving) return;
+        if (IsHeld() || ReplanIfBlocked()) return;
+
+        var dt = delta / 60f;
+        if (actions[actionIndex] is VehicleAction.Forward or VehicleAction.Backward) {
+            Drive(dt);
+        } else {
+            Rotate(dt);
+        }
+
+        UpdateCell();
+    }
+
+    private void Rotate(float dt) {
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var step = 360f / buckets;
+        var targetBucket = actions[actionIndex] == VehicleAction.TurnLeft
+            ? (bucket + 1) % buckets
+            : (bucket + buckets - 1) % buckets;
+        var target = targetBucket * step;
+
+        var delta = Mathf.DeltaAngle(heading, target);
+        var maxTurn = vehicle.props.turnSpeed * dt;
+        if (Mathf.Abs(delta) <= Mathf.Max(maxTurn, 0.01f)) {
+            heading = Mathf.Repeat(target, 360f);
+            bucket = targetBucket;
+            Advance();
             return;
         }
 
-        if (!Moving || pathIndex >= path.Count) {
-            Moving = false;
+        heading = Mathf.Repeat(heading + Mathf.Clamp(delta, -maxTurn, maxTurn), 360f);
+    }
 
-            if (parking && parkReverse) {
-                parkFinal = true;
-                TickParkFinal(delta);
-                return;
-            }
+    private void Drive(float dt) {
+        var step = vehicle.props.moveSpeed * dt;
+        var to = actionTarget - pos;
+        to.y = 0f;
+        var dist = to.magnitude;
 
-            if (!AlignOnArrival(delta)) return;
+        if (dist <= step || dist < 0.0001f) {
+            pos = new Vector3(actionTarget.x, 0f, actionTarget.z);
+            var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+            heading = Mathf.Repeat(bucket * (360f / buckets), 360f);
+            Advance();
+            return;
+        }
 
+        pos += to / dist * step;
+    }
+
+    /// <summary>
+    /// Fixes the destination of the current drive action. It has to be latched once, when the action
+    /// becomes current: the vehicle's cell changes the moment its position crosses the cell border,
+    /// so deriving the target from the cell every tick would make the target run away ahead of the
+    /// vehicle and it would drive forever.
+    /// </summary>
+    private void Latch() {
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var angle = bucket * (360f / buckets) * Mathf.Deg2Rad;
+        var offset = new Vector3(Mathf.RoundToInt(Mathf.Sin(angle)), 0f, Mathf.RoundToInt(Mathf.Cos(angle)));
+        actionTarget = actions[actionIndex] == VehicleAction.Forward ? pos + offset : pos - offset;
+    }
+
+    private int Bucket(float step, int buckets) {
+        var b = Mathf.RoundToInt(heading / step);
+        return (b % buckets + buckets) % buckets;
+    }
+
+    private void Advance() {
+        actionIndex += 1;
+        if (actionIndex >= actions.Count) {
+            moving = false;
             if (parking) {
                 FinishPark();
             }
@@ -177,85 +271,56 @@ public class VehiclePathFollower : IExposable {
             return;
         }
 
-        if (IsHeld() || (!parking && ReplanIfTerrainChanged())) return;
-
-        var props = vehicle.props;
-        var dt = delta / 60f;
-        var maxTurn = props.turnSpeed * dt;
-        var step = props.moveSpeed * dt;
-
-        var target = path[pathIndex].ToVector3Shifted();
-        var to = target - pos;
-        to.y = 0f;
-        var dist = to.magnitude;
-
-        if (dist < 0.08f) {
-            pos = new Vector3(target.x, 0f, target.z);
-            Advance();
-            return;
-        }
-
-        var desired = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
-        var deltaAngle = Mathf.DeltaAngle(heading, desired);
-        var absDelta = Mathf.Abs(deltaAngle);
-
-        switch (absDelta) {
-            case <= ForwardAlignThreshold: {
-                reversing = false;
-                heading += Mathf.Clamp(deltaAngle, -maxTurn, maxTurn);
-                heading = Mathf.Repeat(heading, 360f);
-
-                var dir = new Vector3(to.x, 0f, to.z);
-                if (dir.sqrMagnitude > 1e-6f) {
-                    dir.Normalize();
-                }
-
-                pos += dir * step;
-                if (TryArrive(target, step)) {
-                    return;
-                }
-
-                break;
-            }
-            case > ReverseAngleThreshold when (reversing || !CanRotateInPlace(desired)): {
-                // The waypoint is behind us and there is no room to pivot (tight garage): back
-                // straight out along the current heading instead of turning through the walls.
-                // Once reversing, commit to it until the waypoint is no longer behind, otherwise
-                // regaining room mid-back-out would pivot us toward the backing direction.
-                reversing = true;
-                var forward = new Vector3(Mathf.Sin(heading * Mathf.Deg2Rad), 0f, Mathf.Cos(heading * Mathf.Deg2Rad));
-                pos -= forward * step;
-                if (TryArrive(target, step)) {
-                    return;
-                }
-
-                break;
-            }
-            default:
-                reversing = false;
-                heading += Mathf.Clamp(deltaAngle, -maxTurn, maxTurn);
-                heading = Mathf.Repeat(heading, 360f);
-                break;
-        }
-
-        UpdateCell();
+        Latch();
     }
 
-    private bool TryArrive(Vector3 target, float step) {
-        if (!((pos - target).sqrMagnitude <= step * step)) {
-            return false;
+    private void FinishPark() {
+        parking = false;
+        actions.Clear();
+        cells.Clear();
+        actionIndex = 0;
+        moving = false;
+        vehicle.Map?.GetComponent<VehiclePathingManager>()?.ReleasePark(vehicle);
+    }
+
+    /// <summary>
+    /// Re-plans only when the action we are about to perform has become illegal (a wall or a parked
+    /// vehicle appeared in the way). A plain terrain-revision bump is deliberately ignored: a vehicle
+    /// recalculates the path cost of the cells it occupies as it drives, so reacting to every bump
+    /// would make it re-plan its route every tick and wander.
+    /// </summary>
+    private bool ReplanIfBlocked() {
+        var manager = vehicle.Map?.GetComponent<VehiclePathingManager>();
+        if (manager == null || parking || !moving || actionIndex >= actions.Count) return false;
+        if (NextActionValid(manager)) return false;
+
+        return Replan(manager);
+    }
+
+    private bool NextActionValid(VehiclePathingManager manager) {
+        var action = actions[actionIndex];
+        if (action is VehicleAction.Forward or VehicleAction.Backward) {
+            return manager.CanDrive(vehicle, vehicle.Position, bucket, action == VehicleAction.Forward);
         }
 
-        pos = new Vector3(target.x, 0f, target.z);
-        Advance();
+        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var step = 360f / buckets;
+        var to = action == VehicleAction.TurnLeft ? (bucket + 1) % buckets : (bucket + buckets - 1) % buckets;
+        return manager.CanRotateInPlace(vehicle, vehicle.Position, bucket * step, to * step);
+    }
+
+    private bool Replan(VehiclePathingManager manager) {
+        if (hasPending) return false;
+
+        hasPending = true;
+        pendingGoal = moveGoal;
+        actions.Clear();
+        cells.Clear();
+        actionIndex = 0;
+        moving = false;
+        manager.RequestPath(this, vehicle, moveGoal);
 
         return true;
-    }
-
-    private bool ReplanIfTerrainChanged() {
-        var manager = vehicle.Map?.GetComponent<VehiclePathingManager>();
-        if (manager == null || !moveGoal.IsValid) return false;
-        return manager.TerrainRevision != plannedTerrainRevision && Replan(manager);
     }
 
     private bool IsHeld() {
@@ -277,254 +342,6 @@ public class VehiclePathFollower : IExposable {
         }
 
         return false;
-    }
-
-    private bool Replan(VehiclePathingManager manager) {
-        if (hasPending || !moveGoal.IsValid) return false;
-
-        hasPending = true;
-        pendingGoal = moveGoal;
-        path.Clear();
-        pathIndex = 0;
-        Moving = false;
-        reversing = false;
-        manager.RequestPath(this, vehicle, moveGoal);
-
-        return true;
-    }
-
-    private bool CanRotateInPlace(float desiredHeading) {
-        var map = vehicle.Map;
-
-        var manager = map?.GetComponent<VehiclePathingManager>();
-        return manager == null || manager.CanRotateInPlace(vehicle, vehicle.Position, heading, desiredHeading);
-    }
-
-    public void SetParkOrder(IntVec3 goal, Rot4 rot) {
-        hasPending = false;
-        moveGoal = IntVec3.Invalid;
-        holds.Clear();
-        var map = vehicle.Map;
-        if (map == null) return;
-
-        var manager = map.GetComponent<VehiclePathingManager>();
-        if (manager == null) {
-            SetDestination(goal);
-            return;
-        }
-
-        if (!manager.CanPark(vehicle, goal, rot)) {
-            Messages.Message("Axle: the vehicle does not fit there.", MessageTypeDefOf.RejectInput, historical: false);
-            return;
-        }
-
-        // Already on the spot and able to turn: align in place instead of detouring through a
-        // pre-park cell and driving back.
-        if (vehicle.Position == goal && manager.CanRotateInPlace(vehicle, goal, heading, rot.AsAngle)) {
-            prePark = goal;
-            parkGoal = goal;
-            parkRot = rot;
-            parkReverse = false;
-            parking = true;
-            parkFinal = true;
-            path.Clear();
-            pathIndex = 0;
-            Moving = false;
-            reversing = false;
-            ParkSetupDone(manager);
-            return;
-        }
-
-        var forward = rot.FacingCell;
-        var side = (vehicle.Position.x - goal.x) * forward.x + (vehicle.Position.z - goal.z) * forward.z;
-        var reverseFirst = side > 0;
-
-        // The room to turn around may be on either side of the spot, so try both and keep whichever
-        // lines up closer, instead of trusting where the vehicle happens to sit.
-        var firstPre = FindParkAxisCell(manager, goal, rot, forward, reverseFirst, out var firstCost);
-        var firstPath = firstPre.IsValid ? new List<IntVec3>(path) : null;
-        var secondPre = FindParkAxisCell(manager, goal, rot, forward, !reverseFirst, out var secondCost);
-
-        IntVec3 pre;
-        bool reverse;
-        if (firstPre.IsValid && (!secondPre.IsValid || firstCost <= secondCost)) {
-            pre = firstPre;
-            reverse = reverseFirst;
-            path.Clear();
-            path.AddRange(firstPath!);
-        } else if (secondPre.IsValid) {
-            pre = secondPre;
-            reverse = !reverseFirst;
-        } else {
-            Messages.Message("Axle: no path to parking spot.", MessageTypeDefOf.RejectInput, historical: false);
-            return;
-        }
-
-        prePark = pre;
-        parkGoal = goal;
-        parkRot = rot;
-        parkReverse = reverse;
-        parking = true;
-        parkFinal = false;
-        pathIndex = 0;
-        Moving = path.Count > 0;
-        reversing = false;
-        ParkSetupDone(manager);
-    }
-
-    /// <summary>
-    /// Finds the nearest cell on the parking axis (on the tail side to drive in, on the nose side to
-    /// back in) where the vehicle can line up to face the target heading, with the straight run into
-    /// the spot clear. On success the route to that cell (plus the run into the spot when driving in)
-    /// is left in <see cref="path"/>, and <paramref name="cost"/> is roughly how far the maneuver
-    /// reaches. Nothing is committed, so the caller can compare both sides and pick the nearer one.
-    /// </summary>
-    private IntVec3 FindParkAxisCell(VehiclePathingManager manager, IntVec3 goal, Rot4 rot, IntVec3 forward,
-        bool reverse, out int cost) {
-        cost = 0;
-        var sign = reverse ? 1 : -1;
-        for (var k = 1; ; k++) {
-            var pre = goal + forward * (sign * k);
-
-            // The straight run from the spot out to here has to stay clear for the body. Once a cell
-            // on the axis stops fitting, no cell farther out can fit either, so stop scanning.
-            if (!manager.CanFit(vehicle, pre, rot)) break;
-
-            if (pre != vehicle.Position) {
-                if (!manager.FindPath(vehicle, vehicle.Position, pre, path)) continue;
-            } else {
-                path.Clear();
-            }
-
-            // The vehicle has to be able to face the target heading here. Already on this cell we
-            // know its heading exactly; otherwise it is the last segment's movement direction, and
-            // the nose may point the other way if the arrival was in reverse, so require room to
-            // turn from either. If that does not fit, this cell cannot line us up.
-            if (pre == vehicle.Position) {
-                if (!manager.CanRotateInPlace(vehicle, pre, heading, rot.AsAngle)) continue;
-            } else {
-                var arrival = ArrivalHeading();
-                if (!manager.CanRotateInPlace(vehicle, pre, arrival, rot.AsAngle)) continue;
-                if (!manager.CanRotateInPlace(vehicle, pre, arrival + 180f, rot.AsAngle)) continue;
-            }
-
-            if (path.Count > 0 && path[0] == vehicle.Position) {
-                path.RemoveAt(0);
-            }
-
-            if (!reverse) {
-                path.Add(goal);
-            }
-
-            cost = path.Count + k;
-            return pre;
-        }
-
-        path.Clear();
-        return IntVec3.Invalid;
-    }
-
-    private void ParkSetupDone(VehiclePathingManager manager) {
-        manager.ClaimPark(vehicle, parkGoal, parkRot);
-        manager.ScheduleRoute(vehicle);
-    }
-
-    private float ArrivalHeading() {
-        if (path.Count == 0) {
-            return heading;
-        }
-
-        var last = path[^1];
-        var prev = path.Count >= 2 ? path[^2] : vehicle.Position;
-        var d = last.ToVector3Shifted() - prev.ToVector3Shifted();
-        if (d.sqrMagnitude < 1e-6f) {
-            return heading;
-        }
-
-        return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-    }
-
-    /// <summary>
-    /// Turns in place toward the heading the destination should end on: the chosen <c>parkRot</c>
-    /// for a park, otherwise the last segment's direction (the orientation the A* validated).
-    /// A park must always end on the requested orientation, even when it had to fall back to a
-    /// plain path to the spot instead of a straight run along that orientation. Returns true once aligned.
-    /// </summary>
-    private bool AlignOnArrival(int delta) {
-        var arrival = parking ? parkRot.AsAngle : ArrivalHeading();
-        var deltaAngle = Mathf.DeltaAngle(heading, arrival);
-        if (Mathf.Abs(deltaAngle) <= 1f) {
-            heading = Mathf.Repeat(arrival, 360f);
-            UpdateCell();
-            return true;
-        }
-
-        var maxTurn = vehicle.props.turnSpeed * delta / 60f;
-        heading += Mathf.Clamp(deltaAngle, -maxTurn, maxTurn);
-        heading = Mathf.Repeat(heading, 360f);
-        UpdateCell();
-        return false;
-    }
-
-    private void TickParkFinal(int delta) {
-        var props = vehicle.props;
-        var dt = delta / 60f;
-        var maxTurn = props.turnSpeed * dt;
-        var step = props.moveSpeed * dt;
-
-        // First align to the final orientation (the pre-park cell is outside the spot, so the
-        // pivot has room), then move straight in along that heading.
-        var deltaAngle = Mathf.DeltaAngle(heading, parkRot.AsAngle);
-        if (Mathf.Abs(deltaAngle) > 1f) {
-            heading += Mathf.Clamp(deltaAngle, -maxTurn, maxTurn);
-            heading = Mathf.Repeat(heading, 360f);
-            UpdateCell();
-            return;
-        }
-
-        heading = parkRot.AsAngle;
-
-        if (prePark == parkGoal) {
-            UpdateCell();
-            FinishPark();
-            return;
-        }
-
-        var target = parkGoal.ToVector3Shifted();
-        if ((target - pos).sqrMagnitude < 0.0004f) {
-            pos = new Vector3(target.x, 0f, target.z);
-            UpdateCell();
-            FinishPark();
-            return;
-        }
-
-        var forward = new Vector3(Mathf.Sin(heading * Mathf.Deg2Rad), 0f, Mathf.Cos(heading * Mathf.Deg2Rad));
-        pos += forward * (parkReverse ? -step : step);
-
-        if ((pos - target).sqrMagnitude <= step * step) {
-            pos = new Vector3(target.x, 0f, target.z);
-        }
-
-        UpdateCell();
-    }
-
-    private void FinishPark() {
-        parking = false;
-        parkFinal = false;
-        path.Clear();
-        pathIndex = 0;
-        Moving = false;
-        reversing = false;
-        vehicle.Map?.GetComponent<VehiclePathingManager>()?.ReleasePark(vehicle);
-    }
-
-    private void Advance() {
-        pathIndex += 1;
-        if (pathIndex >= path.Count) {
-            Moving = false;
-        }
-
-        UpdateCell();
     }
 
     private void UpdateCell() {
@@ -549,10 +366,12 @@ public class VehiclePathFollower : IExposable {
 
         if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
 
-        path.Clear();
-        pathIndex = 0;
-        Moving = false;
+        actions.Clear();
+        cells.Clear();
+        actionIndex = 0;
+        moving = false;
         hasPending = false;
+        parking = false;
         smoothedPos = pos;
         lastTweenFrame = -1;
     }
