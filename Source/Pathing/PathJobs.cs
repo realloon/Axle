@@ -241,7 +241,6 @@ public struct FindPlanJob : IJob {
         Push(ref heapCount, Key(g + Heuristic(cell), to));
     }
 
-    /// <summary>Whether a resting body at <paramref name="cell"/> oriented <paramref name="bucket"/> is clear.</summary>
     private bool RestFree(int cell, int bucket) {
         if (blocked[cell * buckets + bucket] != 0) return false;
         if (anyOccupied == 0) return true;

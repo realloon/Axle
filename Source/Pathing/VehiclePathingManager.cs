@@ -493,7 +493,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return true;
     }
 
-    /// <summary>Cell indices a body of <paramref name="size"/> covers when centred on <paramref name="cell"/> at <paramref name="heading"/>.</summary>
     private void FootprintIndices(IntVec2 size, float heading, IntVec3 cell, HashSet<int> into) {
         into.Clear();
         footprintScratch.Clear();
@@ -527,9 +526,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     /// <summary>
     /// True if the body fits at <paramref name="cell"/> for every orientation bucket swept between
-    /// the two headings, against impassable terrain and stopped vehicles (which act as walls). Used
-    /// to decide whether an in-place pivot is safe; if it is not, the follower backs out instead of
-    /// turning through the wall.
+    /// the two headings, against impassable terrain and stopped vehicles (which act as walls).
     /// </summary>
     public bool CanRotateInPlace(Vehicle vehicle, IntVec3 cell, float fromHeading, float toHeading) {
         if (!grids.TryGetValue(vehicle.def, out var grid)) {
@@ -566,7 +563,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return true;
     }
 
-    /// <summary>Whether the body at <paramref name="cell"/> oriented <paramref name="bucket"/> overlaps a parked vehicle.</summary>
     private bool BodyHitsParked(Vehicle vehicle, IntVec3 cell, int bucket, VehicleNavigationGrid grid) {
         var start = grid.bucketStart[bucket];
         var count = grid.bucketCount[bucket];
@@ -818,7 +814,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
                map.pathing.FenceBlocked.pathGrid.Grid_Unsafe[idx] < 10000;
     }
 
-    /// <summary>Index of the next uncut corner at or after <paramref name="cursor"/>, or none.</summary>
     private int NextCorner(int cursor) {
         foreach (var index in cornerIndices) {
             if (index >= cursor) return index;
@@ -976,7 +971,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             : ValidateRotate(vehicle, goal, angle, goalAngle);
     }
 
-    /// <summary>Nearest bucket, by angular distance, whose rest pose the body can legally pivot into.</summary>
     private bool NearestEntryAngle(Vehicle vehicle, IntVec3 cell, float fromHeading, out float angle) {
         var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
         var step = 360f / buckets;
@@ -999,10 +993,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return false;
     }
 
-    /// <summary>
-    /// Fills the cells whose centre falls inside a body of <paramref name="size"/> centred on the
-    /// (possibly fractional) map position (<paramref name="cx"/>, <paramref name="cz"/>).
-    /// </summary>
     private static void OrientedFootprintAt(IntVec2 size, float heading, float cx, float cz, List<IntVec3> into) {
         var halfW = size.x / 2f;
         var halfH = size.z / 2f;

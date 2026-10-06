@@ -289,16 +289,14 @@ public class VehiclePathFollower : IExposable {
     /// </summary>
     private void Latch() {
         actionStartHeading = heading;
-        var action = actions[actionIndex];
-        if (action is VehicleAction.DriveTo or VehicleAction.ReverseTo) {
+        if (actions[actionIndex] is VehicleAction.Forward or VehicleAction.Backward or VehicleAction.DriveTo
+            or VehicleAction.ReverseTo) {
+            // Always aim at the planned landing cell's centre, never at "here plus one cell". If a plan
+            // is taken over while the vehicle sits between two cells, "here plus one cell" would carry
+            // that fractional offset for the rest of the route and the sprite would never line up with
+            // the grid; aiming at the landing centre re-centres it as the move completes.
             actionTarget = cells[actionIndex].ToVector3Shifted();
-            return;
         }
-
-        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
-        var angle = bucket * (360f / buckets) * Mathf.Deg2Rad;
-        var offset = new Vector3(Mathf.RoundToInt(Mathf.Sin(angle)), 0f, Mathf.RoundToInt(Mathf.Cos(angle)));
-        actionTarget = action == VehicleAction.Forward ? pos + offset : pos - offset;
     }
 
     private int Bucket(float step, int buckets) {
