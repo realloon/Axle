@@ -108,8 +108,9 @@ public class Vehicle : ThingWithComps {
 
         yield return new Command_Action {
             defaultLabel = "Park",
-            defaultDesc = "Choose a parking spot and orientation. Q/E rotates the footprint.",
+            defaultDesc = "Choose a parking spot and orientation.",
             icon = TexCommand.Install,
+            hotKey = KeyBindingDefOf.Misc1,
             action = delegate {
                 if (Spawned) {
                     Find.DesignatorManager.Select(new Designator_ParkVehicle(this));
