@@ -12,6 +12,34 @@
     <selectable>true</selectable>
     <useHitPoints>true</useHitPoints>
     <passability>Standable</passability>
+    <!-- Bays are declared here rather than in code. A bay is the slice of the one hold that its kind
+         accepts, so the kinds must stay unique - one crew bay, one cargo bay. Capacity is a head count
+         for a crew bay and kilograms for a cargo bay: a support vehicle seats a fixed crew of three and
+         carries nobody else, which a mass limit cannot express. -->
+    <comps>
+      <li Class="Axle.Vehicles.CompProperties_VehicleCargo">
+        <bays>
+          <li>
+            <key>crew</key>
+            <label>crew bay</label>
+            <kind>Crew</kind>
+            <seats>3</seats>
+          </li>
+          <li>
+            <key>cargo</key>
+            <label>cargo bay</label>
+            <kind>Cargo</kind>
+            <massCapacity>500</massCapacity>
+          </li>
+        </bays>
+        <pawnLoadedSound>Shuttle_PawnLoaded</pawnLoadedSound>
+        <pawnExitSound>Shuttle_PawnExit</pawnExitSound>
+      </li>
+      <li Class="Axle.Vehicles.CompProperties_VehicleBoarding" />
+    </comps>
+    <inspectorTabs>
+      <li>Axle.Vehicles.ITab_VehicleCargo</li>
+    </inspectorTabs>
     <statBases>
       <MaxHitPoints>600</MaxHitPoints>
       <MarketValue>1000</MarketValue>
@@ -31,4 +59,4 @@
       </li>
     </modExtensions>
   </ThingDef>
-</Defs> 
+</Defs>

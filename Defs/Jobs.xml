@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <JobDef>
+    <defName>Axle_BoardVehicle</defName>
+    <driverClass>Axle.Vehicles.JobDriver_BoardVehicle</driverClass>
+    <reportString>boarding a vehicle.</reportString>
+  </JobDef>
+</Defs>
