@@ -36,6 +36,7 @@
         <pawnExitSound>Shuttle_PawnExit</pawnExitSound>
       </li>
       <li Class="Axle.Vehicles.CompProperties_VehicleBoarding" />
+      <li Class="Axle.Vehicles.CompProperties_VehicleLoading" />
     </comps>
     <inspectorTabs>
       <li>Axle.Vehicles.ITab_VehicleCargo</li>

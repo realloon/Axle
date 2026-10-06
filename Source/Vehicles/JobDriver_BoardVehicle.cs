@@ -29,12 +29,13 @@ public class JobDriver_BoardVehicle : JobDriver {
 
     protected override IEnumerable<Toil> MakeNewToils() {
         this.FailOnDespawnedOrNull(VehicleInd);
-        this.FailOn(() => Cargo?.Bay(CargoBayKind.Crew) == null);
 
         yield return Toils_Goto.GotoThing(VehicleInd, PathEndMode.Touch);
 
         var board = ToilMaker.MakeToil("BoardVehicle");
         board.initAction = delegate {
+            // Whether a vehicle has a crew bay is a property of its def, so it is asked once here rather
+            // than guarded on every tick of the walk.
             var crew = Cargo?.Bay(CargoBayKind.Crew);
             if (crew == null) {
                 Messages.Message("Axle: the vehicle has no crew bay.", pawn, MessageTypeDefOf.RejectInput, historical: false);

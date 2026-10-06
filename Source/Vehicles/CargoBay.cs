@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using JetBrains.Annotations;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace Axle.Vehicles;
@@ -101,7 +102,7 @@ public class CargoBay {
         ? Count + " / " + props.seats
         : MassUsage.ToString("F0") + " / " + props.massCapacity.ToString("F0") + " kg";
 
-    public bool Accepts(Thing thing) => props.kind switch {
+    public bool Accepts(Thing? thing) => thing != null && props.kind switch {
         CargoBayKind.Crew => thing is Pawn,
         CargoBayKind.Cargo => thing is not Pawn,
         _ => false,
@@ -112,13 +113,31 @@ public class CargoBay {
             return thing.LabelShort + " does not belong in the " + props.label + ".";
         }
 
-        if (props.kind == CargoBayKind.Crew) {
-            return Count < props.seats ? AcceptanceReport.WasAccepted : "The " + props.label + " is full.";
+        return AcceptableCount(thing) > 0 ? AcceptanceReport.WasAccepted : "The " + props.label + " is full.";
+    }
+
+    /// <summary>
+    /// How many more of <paramref name="thing"/> this bay's capacity allows, ignoring stack limits (the
+    /// hold applies those). Shared with the hold so the card the player is shown and the amount a hauler is
+    /// sent to fetch cannot disagree. Null-safe because vanilla asks a container whether it can take a
+    /// thing that may be null - the carried thing of a pawn who is not carrying anything.
+    /// </summary>
+    public int AcceptableCount(Thing thing) {
+        if (!Accepts(thing)) {
+            return 0;
         }
 
-        return MassUsage + MassOf(thing) <= props.massCapacity + MassSlack
-            ? AcceptanceReport.WasAccepted
-            : "The " + props.label + " is full.";
+        if (props.kind == CargoBayKind.Crew) {
+            return Mathf.Max(0, props.seats - Count);
+        }
+
+        var each = thing.GetStatValue(StatDefOf.Mass);
+        if (each <= 0f) {
+            return thing.stackCount;
+        }
+
+        var room = props.massCapacity - MassUsage + MassSlack;
+        return Mathf.Clamp(Mathf.FloorToInt(room / each), 0, thing.stackCount);
     }
 
     /// <summary>
@@ -144,7 +163,6 @@ public class CargoBay {
             return thing.LabelShort + " is already inside another container.";
         }
 
-        cargo.NotifyAdded(thing);
         return AcceptanceReport.WasAccepted;
     }
 
@@ -158,9 +176,5 @@ public class CargoBay {
         foreach (var thing in ejecting) {
             cargo.Drop(thing, thing.stackCount);
         }
-    }
-
-    private static float MassOf(Thing thing) {
-        return thing.GetStatValue(StatDefOf.Mass) * thing.stackCount;
     }
 }
