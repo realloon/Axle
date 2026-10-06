@@ -28,6 +28,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     private readonly List<IntVec3> footprintScratch = new();
     private readonly List<IntVec3> routeScratch = new();
+    private readonly List<int> cornerIndices = new();
     private readonly HashSet<int> claimScratch = new();
     private readonly HashSet<int> otherScratch = new();
     private readonly List<byte> shortActions = new();
@@ -817,12 +818,23 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
                map.pathing.FenceBlocked.pathGrid.Grid_Unsafe[idx] < 10000;
     }
 
+    /// <summary>Index of the next uncut corner at or after <paramref name="cursor"/>, or none.</summary>
+    private int NextCorner(int cursor) {
+        foreach (var index in cornerIndices) {
+            if (index >= cursor) return index;
+        }
+
+        return int.MaxValue;
+    }
+
     /// <summary>
     /// If the route cuts a corner with a single diagonal step between two straight runs, put the
-    /// orthogonal corner cell back when it is passable, so the shortcut pivots there rather than
-    /// sliding diagonally around the corner.
+    /// orthogonal corner cell back when it is passable, and remember it: the shortcut caps its leg
+    /// there, so the vehicle drives straight to the corner and pivots once instead of sliding
+    /// diagonally across it.
     /// </summary>
     private void UncutCorners(Vehicle vehicle, List<IntVec3> route) {
+        cornerIndices.Clear();
         for (var i = 2; i < route.Count - 1; i++) {
             var p = route[i - 1];
             var d = route[i];
@@ -839,6 +851,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             if (!TerrainClear(corner) || ParkedAt(vehicle, corner)) continue;
 
             route.Insert(i, corner);
+            cornerIndices.Add(i);
             i += 1;
         }
     }
@@ -880,20 +893,9 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             var line = 0f;
             var reverse = false;
             var limit = Mathf.Min(last, cursor + ShortcutLookahead);
+            limit = Mathf.Min(limit, NextCorner(cursor));
 
-            // Prefer to carry straight on: the farthest route cell dead ahead. Only pivot when the
-            // route really turns, so a corner becomes one rotation instead of a diagonal cut.
             for (var j = limit; j >= cursor; j--) {
-                var target = routeScratch[j];
-                var angle = Mathf.Repeat(Mathf.Atan2(target.x - curCell.x, target.z - curCell.z) * Mathf.Rad2Deg, 360f);
-                if (Mathf.Abs(Mathf.DeltaAngle(curHeading, angle)) > 0.5f) continue;
-                if (!TryLine(vehicle, curCell, curHeading, target, angle, j == last, goal, goalAngle)) continue;
-                best = j;
-                line = angle;
-                break;
-            }
-
-            for (var j = limit; best < 0 && j >= cursor; j--) {
                 var target = routeScratch[j];
                 var final = j == last;
                 var angle = Mathf.Repeat(Mathf.Atan2(target.x - curCell.x, target.z - curCell.z) * Mathf.Rad2Deg, 360f);
