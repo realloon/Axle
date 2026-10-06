@@ -41,19 +41,19 @@ public sealed class VehicleNavigationGrid : IDisposable {
         ComputeDriveSweeps(def.size, buckets, out driveOffsets, out driveStart, out driveCount);
     }
 
-    public void Build(Map map) {
+    public void Build(Map map, NativeArray<byte> parked) {
         if (built) return;
 
         var cells = map.Size.x * map.Size.z;
         blocked = new NativeArray<byte>(cells * buckets, Allocator.Persistent);
         driveBlocked = new NativeArray<byte>(cells * moves, Allocator.Persistent);
 
-        Bake(map, blocked, buckets, offsets, bucketStart, bucketCount);
-        Bake(map, driveBlocked, moves, driveOffsets, driveStart, driveCount);
+        Bake(map, parked, blocked, buckets, offsets, bucketStart, bucketCount);
+        Bake(map, parked, driveBlocked, moves, driveOffsets, driveStart, driveCount);
         built = true;
     }
 
-    public void Rebuild(Map map) {
+    public void Rebuild(Map map, NativeArray<byte> parked) {
         if (blocked.IsCreated) {
             blocked.Dispose();
         }
@@ -63,14 +63,14 @@ public sealed class VehicleNavigationGrid : IDisposable {
         }
 
         built = false;
-        Build(map);
+        Build(map, parked);
     }
 
     /// <summary>
     /// Recomputes only the anchors whose footprint covers one of the changed cells, so an edit costs
     /// (affected anchors x footprint) instead of a whole-map rebuild.
     /// </summary>
-    public void RecalculateCells(Map map, List<IntVec3> cells) {
+    public void RecalculateCells(Map map, List<IntVec3> cells, NativeArray<byte> parked) {
         if (!built) return;
 
         var sizeX = map.Size.x;
@@ -87,8 +87,10 @@ public sealed class VehicleNavigationGrid : IDisposable {
         foreach (var anchor in anchors) {
             var cx = anchor % sizeX;
             var cz = anchor / sizeX;
-            BakeCell(blocked, buckets, offsets, bucketStart, bucketCount, cx, cz, sizeX, sizeZ, pathGrid, fenceGrid);
-            BakeCell(driveBlocked, moves, driveOffsets, driveStart, driveCount, cx, cz, sizeX, sizeZ, pathGrid, fenceGrid);
+            BakeCell(blocked, buckets, offsets, bucketStart, bucketCount, cx, cz, sizeX, sizeZ, pathGrid, fenceGrid,
+                parked);
+            BakeCell(driveBlocked, moves, driveOffsets, driveStart, driveCount, cx, cz, sizeX, sizeZ, pathGrid,
+                fenceGrid, parked);
         }
     }
 
@@ -109,11 +111,12 @@ public sealed class VehicleNavigationGrid : IDisposable {
         driveCount.Dispose();
     }
 
-    private static void Bake(Map map, NativeArray<byte> target, int entries, NativeArray<int2> offsets,
-        NativeArray<int> start, NativeArray<int> count) {
+    private static void Bake(Map map, NativeArray<byte> parked, NativeArray<byte> target, int entries,
+        NativeArray<int2> offsets, NativeArray<int> start, NativeArray<int> count) {
         var job = new BuildBlockedGridJob {
             pathGrid = map.pathing.Normal.pathGrid.Grid_Unsafe,
             fenceGrid = map.pathing.FenceBlocked.pathGrid.Grid_Unsafe,
+            parked = parked,
             offsets = offsets,
             bucketStart = start,
             bucketCount = count,
@@ -143,7 +146,7 @@ public sealed class VehicleNavigationGrid : IDisposable {
 
     private static void BakeCell(NativeArray<byte> target, int entries, NativeArray<int2> offsets,
         NativeArray<int> start, NativeArray<int> count, int cx, int cz, int sizeX, int sizeZ, NativeArray<int> pathGrid,
-        NativeArray<int> fenceGrid) {
+        NativeArray<int> fenceGrid, NativeArray<byte> parked) {
         for (var b = 0; b < entries; b++) {
             var s = start[b];
             var n = count[b];
@@ -159,6 +162,7 @@ public sealed class VehicleNavigationGrid : IDisposable {
                 }
 
                 var idx = x + z * sizeX;
+                if (parked[idx] != 0) continue;
                 if (pathGrid[idx] < 10000 && fenceGrid[idx] < 10000) continue;
 
                 value = 1;

@@ -40,6 +40,8 @@ public class VehiclePathFollower : IExposable {
     private IntVec3 pendingGoal;
     private IntVec3 moveGoal = IntVec3.Invalid;
     private IntVec3 planStart;
+    private long plannedTerrainRevision;
+    private int plannedParkedRevision;
     private readonly List<Hold> holds = new();
     private Vector3 smoothedPos;
     private int lastTweenFrame = -1;
@@ -112,15 +114,16 @@ public class VehiclePathFollower : IExposable {
         if (manager == null) return;
 
         holds.Clear();
-        moving = false;
-        actions.Clear();
-        actionIndex = 0;
         hasPending = true;
         pendingGoal = goal;
         moveGoal = goal;
         parking = false;
         manager.ReleasePark(vehicle);
         manager.RequestPath(this, vehicle, goal);
+
+        // Deliberately keep replaying the current plan until the new one arrives. A re-issued order
+        // must not read as "stopped" for a tick: that would grow walls under a moving vehicle and make
+        // rapid order spam (MOBA-style) thrash the parked layer.
     }
 
     public void SetParkOrder(IntVec3 goal, int parkBucket) {
@@ -157,9 +160,11 @@ public class VehiclePathFollower : IExposable {
     }
 
     public void OnPlanFound(IntVec3 goal, List<byte> plan, List<IntVec3> planCells, List<float> planHeadings,
-        bool found) {
+        bool found, long terrainRevision, int parkedRevision) {
         if (!hasPending || goal != pendingGoal) return;
         hasPending = false;
+        plannedTerrainRevision = terrainRevision;
+        plannedParkedRevision = parkedRevision;
 
         actions.Clear();
         cells.Clear();
@@ -334,7 +339,19 @@ public class VehiclePathFollower : IExposable {
     private bool ReplanIfBlocked() {
         var manager = vehicle.Map?.GetComponent<VehiclePathingManager>();
         if (manager == null || parking || !moving || actionIndex >= actions.Count) return false;
-        if (NextActionValid(manager)) return false;
+
+        // The action was validated against a fixed world, so its answer cannot change until that
+        // world does. Re-sweeping it every tick would re-check a whole shortcut leg, many times a
+        // second, for nothing. A stopped-vehicle or terrain change is the only thing that can matter.
+        if (manager.TerrainRevision == plannedTerrainRevision && manager.ParkedRevision == plannedParkedRevision) {
+            return false;
+        }
+
+        if (NextActionValid(manager)) {
+            plannedTerrainRevision = manager.TerrainRevision;
+            plannedParkedRevision = manager.ParkedRevision;
+            return false;
+        }
 
         return Replan(manager);
     }

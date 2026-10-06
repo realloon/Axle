@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThingDef>
+    <defName>Axle_ParkedBlocker</defName>
+    <label>parked vehicle</label>
+    <description>Invisible footprint a stopped vehicle projects onto the world. It blocks movement, blocks shots and gives cover, so pawns can fight from beside a parked vehicle.</description>
+    <thingClass>Building</thingClass>
+    <category>Building</category>
+    <size>(1,1)</size>
+    <fillPercent>1</fillPercent>
+    <passability>Impassable</passability>
+    <useHitPoints>false</useHitPoints>
+    <destroyable>false</destroyable>
+    <selectable>false</selectable>
+    <drawerType>None</drawerType>
+    <graphicData>
+      <texPath>Axle/ParkedBlocker</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+      <drawSize>(1,1)</drawSize>
+    </graphicData>
+    <building>
+      <isEdifice>true</isEdifice>
+    </building>
+    <statBases>
+      <Flammability>0</Flammability>
+    </statBases>
+  </ThingDef>
+</Defs>

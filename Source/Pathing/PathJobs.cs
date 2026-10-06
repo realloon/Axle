@@ -19,6 +19,9 @@ public struct BuildBlockedGridJob : IJobParallelFor {
     public NativeArray<int> fenceGrid;
 
     [ReadOnly]
+    public NativeArray<byte> parked;
+
+    [ReadOnly]
     public NativeArray<int2> offsets;
 
     [ReadOnly]
@@ -54,6 +57,9 @@ public struct BuildBlockedGridJob : IJobParallelFor {
             }
 
             var idx = x + z * sizeX;
+            // A stopped vehicle is a wall through the parked layer, not terrain: its cells must stay
+            // passable in the bake, or the vehicle would block itself from driving out.
+            if (parked[idx] != 0) continue;
             if (pathGrid[idx] < 10000 && fenceGrid[idx] < 10000) continue;
 
             value = 1;
@@ -97,6 +103,9 @@ public struct FindPlanJob : IJob {
 
     [ReadOnly]
     public NativeArray<byte> occupied;
+
+    [ReadOnly]
+    public NativeArray<byte> parked;
 
     [ReadOnly]
     public NativeArray<int2> offsets;
@@ -209,7 +218,11 @@ public struct FindPlanJob : IJob {
         // there is no room to turn the nose, as in a tight parking spot.
         if (!forward) step += reverseCost;
 
-        Relax(ref heapCount, state, ncell * buckets + heading, gScore[state] + step + cost[ncell], ncell);
+        // A stopped vehicle's cells are 10000 in the perceived grid (its blocker is a wall), but for
+        // the vehicle itself they are just the spot it is standing on. Charge no terrain cost there,
+        // or the search would bolt sideways off its own footprint before going anywhere.
+        var cellCost = parked[ncell] != 0 ? 0 : cost[ncell];
+        Relax(ref heapCount, state, ncell * buckets + heading, gScore[state] + step + cellCost, ncell);
     }
 
     private void Relax(ref int heapCount, int from, int to, int g, int cell) {

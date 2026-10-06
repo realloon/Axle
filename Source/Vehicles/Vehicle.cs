@@ -16,6 +16,9 @@ public class Vehicle : ThingWithComps {
     public VehicleProperties props = new();
     public VehiclePathFollower follower;
 
+    /// <summary>Invisible blockers spawned on this vehicle's footprint while it is stopped.</summary>
+    public List<Thing> parkedBlockers = new();
+
     private const float RotSwitchHysteresis = 6f;
 
     public Vehicle() {
@@ -118,9 +121,11 @@ public class Vehicle : ThingWithComps {
     public override void ExposeData() {
         base.ExposeData();
         Scribe_Deep.Look(ref follower, "follower", this);
+        Scribe_Collections.Look(ref parkedBlockers, "parkedBlockers", LookMode.Reference);
 
         if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
 
+        parkedBlockers ??= new List<Thing>();
         props = def.GetModExtension<VehicleProperties>() ?? new VehicleProperties();
     }
 }
