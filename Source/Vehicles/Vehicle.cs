@@ -97,6 +97,24 @@ public class Vehicle : ThingWithComps, IRenameable {
 
         // Pass the leftover angle so the body keeps turning between the four sprites.
         Graphic.Draw(drawLoc, rot, this, heading - rot.AsAngle);
+
+        if (VehicleTurrets.For(def) is not { } turret) {
+            return;
+        }
+
+        // The body's own frame, so that between a pair of mirrored sprites the same offset means the same place on
+        // the vehicle. Turning right round is what puts it on screen.
+        var offset = rot.IsHorizontal ? props.turretOffsetHorizontal : props.turretOffsetVertical;
+        var local = new Vector3(rot == Rot4.West ? -offset.x : offset.x, 0f, offset.y);
+
+        // The turret's own centre goes on the body's ring, so that turning the turret - now or later, by its own
+        // aim - turns it about its mount instead of swinging the mount around the ring.
+        // A hair above the body: both are coplanar quads, and the turret has to win the depth test.
+        var turretPos = drawLoc + Quaternion.Euler(0f, heading, 0f) * local;
+        turretPos.y += 0.01f;
+        var matrix = Matrix4x4.TRS(turretPos, Quaternion.Euler(0f, heading, 0f),
+            new Vector3(props.turretDrawSize.x, 1f, props.turretDrawSize.y));
+        Graphics.DrawMesh(MeshPool.plane10, matrix, turret, 0);
     }
 
     /// <summary>
