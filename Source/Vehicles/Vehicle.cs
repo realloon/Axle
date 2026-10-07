@@ -12,9 +12,28 @@ namespace Axle.Vehicles;
 /// delegates routing to <see cref="VehiclePathingManager"/>. No Pawn/Building semantics.
 /// </summary>
 [UsedImplicitly]
-public class Vehicle : ThingWithComps {
+public class Vehicle : ThingWithComps, IRenameable {
     public VehicleProperties props = new();
     public VehiclePathFollower follower;
+
+    /// <summary>The player's own name for this vehicle, absent until they give it one.</summary>
+    private string? vehicleName;
+
+    /// <summary>
+    /// Same shape as vanilla's shuttle: a vehicle may be named, and every display asks this, so the name
+    /// follows it onto the world map and back.
+    /// </summary>
+    public string RenamableLabel {
+        get => vehicleName ?? BaseLabel;
+        set => vehicleName = value;
+    }
+
+    /// <summary>What it is called before anyone names it, as the shuttle reports its def label.</summary>
+    public string BaseLabel => def.LabelCap;
+
+    public string InspectLabel => RenamableLabel;
+
+    public override string Label => RenamableLabel;
 
     /// <summary>Invisible blockers spawned on this vehicle's footprint while it is stopped.</summary>
     public List<Thing> parkedBlockers = [];
@@ -50,6 +69,11 @@ public class Vehicle : ThingWithComps {
         if (!respawningAfterLoad) {
             follower.Init();
         }
+
+        // A vehicle belongs to the player, the way a shuttle does. Not Thing.SetFaction: that refuses unless
+        // def.CanHaveFaction, which is true only for Pawns and Buildings, and a vehicle is neither. factionInt
+        // is what Thing.Faction reads and what Thing.ExposeData saves.
+        factionInt = Faction.OfPlayer;
 
         var manager = map.GetComponent<VehiclePathingManager>();
         manager?.Precache(def, props);
@@ -102,28 +126,31 @@ public class Vehicle : ThingWithComps {
     }
 
     public override IEnumerable<Gizmo> GetGizmos() {
-        foreach (var gizmo in base.GetGizmos()) {
-            yield return gizmo;
-        }
-
+        // First, before everything the comps contribute: a vehicle is parked far more often than anything else
+        // is done with it, and a command that moves around is a command the player has to hunt for.
         yield return new Command_Action {
-            defaultLabel = "Park",
-            defaultDesc = "Choose a parking spot and orientation.",
+            defaultLabel = "Axle_Park".Translate(),
+            defaultDesc = "Axle_ParkDesc".Translate(),
             icon = TexCommand.Install,
             hotKey = KeyBindingDefOf.Misc1,
             // A vehicle on its way out of the map must not be re-parked: the trip owns its pathing.
             Disabled = this.GetComp<CompVehicleWorldTravel>()?.Departing == true,
-            disabledReason = "Axle: the vehicle is leaving for the world map.",
+            disabledReason = "Axle_DepartDisabled".Translate(),
             action = delegate {
                 if (Spawned) {
                     Find.DesignatorManager.Select(new Designator_ParkVehicle(this));
                 }
             },
         };
+
+        foreach (var gizmo in base.GetGizmos()) {
+            yield return gizmo;
+        }
     }
 
     public override void ExposeData() {
         base.ExposeData();
+        Scribe_Values.Look(ref vehicleName, "vehicleName");
         Scribe_Deep.Look(ref follower, "follower", this);
         Scribe_Collections.Look(ref parkedBlockers, "parkedBlockers", LookMode.Reference);
 

@@ -22,7 +22,7 @@ public class VehicleArrivalAction_Visit : VehicleArrivalAction {
 
     protected override string Label => "VisitSettlement".Translate(settlement.Label);
 
-    public override string ReportString => "Driving to visit " + settlement.Label;
+    public override string ReportString => "Axle_DrivingToVisit".Translate(settlement.Label);
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);
@@ -38,9 +38,9 @@ public class VehicleArrivalAction_Visit : VehicleArrivalAction {
     }
 
     public override void Arrived(VehicleWorldObject vehicle) {
-        Find.LetterStack.ReceiveLetter("Axle: arrived",
-            (vehicle.Label + " has reached " + settlement.Label + ".").CapitalizeFirst(), LetterDefOf.NeutralEvent,
-            vehicle, settlement.Faction);
+        Find.LetterStack.ReceiveLetter("Axle_ArrivedLetter".Translate(),
+            "Axle_ReachedSettlement".Translate(vehicle.Label, settlement.Label).CapitalizeFirst(),
+            LetterDefOf.NeutralEvent, vehicle, settlement.Faction);
     }
 
     public override void ExposeData() {

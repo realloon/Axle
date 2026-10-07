@@ -147,7 +147,7 @@ public class VehiclePathFollower : IExposable {
         }
 
         if (!manager.CanPark(vehicle, goal, parkBucket)) {
-            Messages.Message("Axle: the vehicle does not fit there.", MessageTypeDefOf.RejectInput, historical: false);
+            Messages.Message("Axle_DoesNotFit".Translate(), MessageTypeDefOf.RejectInput, historical: false);
             return;
         }
 
@@ -189,7 +189,7 @@ public class VehiclePathFollower : IExposable {
                 vehicle.Map?.GetComponent<VehiclePathingManager>()?.ReleasePark(vehicle);
             }
 
-            Messages.Message("Axle: no path to target.", MessageTypeDefOf.RejectInput, historical: false);
+            Messages.Message("Axle_NoPath".Translate(), MessageTypeDefOf.RejectInput, historical: false);
             return;
         }
 

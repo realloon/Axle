@@ -84,10 +84,11 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
         }
 
         lines.Add(follower.Moving
-            ? follower.ArrivalReport ?? "Under way: " + follower.TilesToGo + " tiles to go"
-            : "Parked on the world map");
+            ? follower.ArrivalReport ?? "Axle_UnderWay".Translate(follower.TilesToGo)
+            : "Axle_ParkedOnWorldMap".Translate());
 
-        lines.Add(string.Join("  ", Cargo.bays.Select(bay => bay.Props.label + ": " + bay.Usage)));
+        lines.Add(string.Join("  ",
+            Cargo.bays.Select(bay => "Axle_BayLine".Translate(bay.Props.label, bay.Usage))));
         return string.Join("\n", lines);
     }
 
@@ -110,8 +111,8 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
 
         if (follower.Moving) {
             yield return new Command_Toggle {
-                defaultLabel = "Halt",
-                defaultDesc = "Hold position without losing the route. Click again to carry on.",
+                defaultLabel = "Axle_Halt".Translate(),
+                defaultDesc = "Axle_HaltDesc".Translate(),
                 icon = TexCommand.PauseCaravan,
                 isActive = () => follower.paused,
                 toggleAction = () => follower.paused = !follower.paused,

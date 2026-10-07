@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <Axle_VehicleWorldObject.label>载具</Axle_VehicleWorldObject.label>
+  <Axle_VehicleWorldObject.description>行驶在世界地图上的载具，载有乘员与货物。</Axle_VehicleWorldObject.description>
+</LanguageData>

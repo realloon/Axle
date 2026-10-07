@@ -323,13 +323,42 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
             return;
         }
 
-        // Not save compatibility: scribing a collection simply hands back no list at all when there was
-        // nothing in it. Same idiom as Vehicle.ExposeData uses for parkedBlockers.
+        // Scribing a collection hands back no list at all when there was nothing in it. Same idiom as
+        // Vehicle.ExposeData uses for parkedBlockers.
         toLoad ??= [];
+    }
+
+    /// <summary>
+    /// Gives every pawn in the hold the job that says it is riding.
+    /// </summary>
+    /// <remarks>
+    /// A pawn held in a spawned container is still ticked - ThingOwner.DoTick ticks the contents, which is
+    /// what this comp calls - and a ticked pawn with no job of its own runs its think tree, where
+    /// JobGiver_IdleWhileDespawned hands it IdleWhileDespawned. Its report string is an error aimed exactly at
+    /// this case, because a rider stays on the colonist bar and so is asked what it is doing. Running after
+    /// hold.DoTick means that fallback never survives the tick that produced it, and this comp runs before
+    /// CompVehicleWorldTravel, so a rider always has the job before the vehicle can leave the map. A pawn in a
+    /// mental state is left alone: the mental state owns its job.
+    /// </remarks>
+    private void EnsureRidersAreRiding() {
+        for (var i = 0; i < hold.Count; i++) {
+            if (hold[i] is not Pawn rider || rider.InMentalState) {
+                continue;
+            }
+
+            if (rider.jobs.curJob?.def != AxleJobDefOf.Axle_RidingVehicle) {
+                rider.jobs.StartJob(JobMaker.MakeJob(AxleJobDefOf.Axle_RidingVehicle), JobCondition.InterruptForced);
+            }
+        }
     }
 
     public override void CompTick() {
         hold.DoTick();
+
+        // Riding is a property of being in the hold, so it is maintained here rather than by every place a
+        // pawn can end up in one - which also keeps the boarding job from having to interrupt and replace
+        // itself from inside its own toil.
+        EnsureRidersAreRiding();
 
         // Same cadence and shape as vanilla's transporter: every 60 ticks, when an order is outstanding but
         // nothing in it can be fetched, say so once. This is the case where a player would otherwise just
@@ -340,8 +369,8 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         }
 
         notifiedCantLoadMore = true;
-        Messages.Message("Axle: " + parent.LabelShort + " cannot finish loading: " + CannotLoadReason() + ".",
-            parent, MessageTypeDefOf.CautionInput);
+        Messages.Message("Axle_CannotFinishLoading".Translate(parent.LabelShort, CannotLoadReason()), parent,
+            MessageTypeDefOf.CautionInput);
     }
 
     /// <summary>Why the outstanding order cannot progress, in the words the player needs.</summary>
@@ -353,12 +382,12 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
             foreach (var thing in transferable.things) {
                 if (!CanLoad(thing) && thing is { Spawned: true, Destroyed: false }) {
-                    return thing.LabelNoCount + " is forbidden";
+                    return "Axle_LoadForbidden".Translate(thing.LabelNoCount);
                 }
             }
         }
 
-        return "what it still wants is no longer there, so the order needs reopening";
+        return "Axle_LoadOrderStale".Translate();
     }
 
     public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) {
@@ -378,7 +407,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
                 text.AppendLine();
             }
 
-            text.Append(bay.Label.CapitalizeFirst()).Append(": ").Append(bay.Usage);
+            text.Append("Axle_BayLine".Translate(bay.Label.CapitalizeFirst(), bay.Usage));
         }
 
         return text.ToString();

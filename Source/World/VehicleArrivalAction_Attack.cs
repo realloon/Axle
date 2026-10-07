@@ -27,7 +27,7 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
 
     protected override string Label => "AttackSettlement".Translate(settlement.Label);
 
-    public override string ReportString => "Driving to attack " + settlement.Label;
+    public override string ReportString => "Axle_DrivingToAttack".Translate(settlement.Label);
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);
@@ -77,13 +77,13 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
         var generated = !settlement.HasMap;
         var map = GetOrGenerateMapUtility.GetOrGenerateMap(settlement.Tile, null);
 
-        TaggedString letterText = (vehicle.Label + " has reached " + settlement.Label + ".").CapitalizeFirst();
+        TaggedString letterText = "Axle_ReachedSettlement".Translate(vehicle.Label, settlement.Label).CapitalizeFirst();
         SettlementUtility.AffectRelationsOnAttacked(settlement, ref letterText);
         if (generated) {
             Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
         }
 
-        Find.LetterStack.ReceiveLetter("Axle: arrived to attack", letterText, LetterDefOf.NeutralEvent, vehicle,
+        Find.LetterStack.ReceiveLetter("Axle_ArrivedToAttack".Translate(), letterText, LetterDefOf.NeutralEvent, vehicle,
             settlement.Faction);
         Find.GoodwillSituationManager.RecalculateAll(canSendHostilityChangedLetter: true);
 

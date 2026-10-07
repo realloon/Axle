@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <Axle_VehicleImpact.label>撞击</Axle_VehicleImpact.label>
+  <Axle_VehicleImpact.deathMessage>{0}被碾死了。</Axle_VehicleImpact.deathMessage>
+</LanguageData>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <Axle_ActionNoLongerValid>Axle: {0} can no longer do that at its destination.</Axle_ActionNoLongerValid>
+  <Axle_ActionRefused>{0} ({1})</Axle_ActionRefused>
+  <Axle_AlreadyContained>{0} is already inside another container.</Axle_AlreadyContained>
+  <Axle_Arrived>Axle: {0} has arrived at its destination.</Axle_Arrived>
+  <Axle_ArrivedActionFailed>Axle: {0} has arrived, but cannot do that here after all.</Axle_ArrivedActionFailed>
+  <Axle_ArrivedLetter>Axle: arrived</Axle_ArrivedLetter>
+  <Axle_ArrivedToAttack>Axle: arrived to attack</Axle_ArrivedToAttack>
+  <Axle_BayFull>The {0} is full.</Axle_BayFull>
+  <Axle_BayLine>{0}: {1}</Axle_BayLine>
+  <Axle_BaySeparator>{0}   {1}</Axle_BaySeparator>
+  <Axle_Board>Board {0}</Axle_Board>
+  <Axle_BoardNoCrewBay>it has no crew bay</Axle_BoardNoCrewBay>
+  <Axle_BoardNoPath>no path</Axle_BoardNoPath>
+  <Axle_BoardRefused>Board {0} ({1})</Axle_BoardRefused>
+  <Axle_BoardVehicleGone>the vehicle is gone</Axle_BoardVehicleGone>
+  <Axle_CancelLoad>Cancel load</Axle_CancelLoad>
+  <Axle_CancelLoadDesc>Stop loading. Anything already aboard stays aboard.</Axle_CancelLoadDesc>
+  <Axle_CancelTrip>Cancel trip</Axle_CancelTrip>
+  <Axle_CancelTripDesc>Stay on this map and settle where the vehicle is.</Axle_CancelTripDesc>
+  <Axle_CannotBoard>Axle: cannot board: {0}</Axle_CannotBoard>
+  <Axle_CannotDriveThere>Axle: the vehicle cannot drive there.</Axle_CannotDriveThere>
+  <Axle_CannotFinishLoading>Axle: {0} cannot finish loading: {1}.</Axle_CannotFinishLoading>
+  <Axle_CargoUsage>{0} / {1} kg</Axle_CargoUsage>
+  <Axle_CrewUsage>{0} / {1}</Axle_CrewUsage>
+  <Axle_Depart>Journey</Axle_Depart>
+  <Axle_DepartDesc>Choose a tile on the world map. The vehicle drives to the map edge first, then leaves.</Axle_DepartDesc>
+  <Axle_DepartDisabled>Axle: the vehicle is leaving for the world map.</Axle_DepartDisabled>
+  <Axle_Disembark>Disembark crew</Axle_Disembark>
+  <Axle_DisembarkDesc>Order everyone in the crew bay to get out.</Axle_DisembarkDesc>
+  <Axle_DoesNotFit>Axle: the vehicle does not fit there.</Axle_DoesNotFit>
+  <Axle_DrivingInto>Driving into {0}</Axle_DrivingInto>
+  <Axle_DrivingToAttack>Driving to attack {0}</Axle_DrivingToAttack>
+  <Axle_DrivingToOfferGifts>Driving to offer gifts to {0}</Axle_DrivingToOfferGifts>
+  <Axle_DrivingToTrade>Driving to trade with {0}</Axle_DrivingToTrade>
+  <Axle_DrivingToVisit>Driving to visit {0}</Axle_DrivingToVisit>
+  <Axle_Halt>Halt</Axle_Halt>
+  <Axle_HaltDesc>Hold position without losing the route. Click again to carry on.</Axle_HaltDesc>
+  <Axle_HowMuchAboard>how much to have aboard</Axle_HowMuchAboard>
+  <Axle_LeavingForWorldMap>Axle: {0} is leaving for the world map.</Axle_LeavingForWorldMap>
+  <Axle_LeavingForWorldMapInspect>Leaving for the world map, driving to the map edge first.</Axle_LeavingForWorldMapInspect>
+  <Axle_LoadCargo>Load cargo</Axle_LoadCargo>
+  <Axle_LoadCargoDesc>Choose what to load into the cargo bay. Haulers will bring it over.</Axle_LoadCargoDesc>
+  <Axle_LoadForbidden>{0} is forbidden</Axle_LoadForbidden>
+  <Axle_LoadOrderStale>what it still wants is no longer there, so the order needs reopening</Axle_LoadOrderStale>
+  <Axle_LoadTitle>Load {0}</Axle_LoadTitle>
+  <Axle_NoCrewBay>Axle: the vehicle has no crew bay.</Axle_NoCrewBay>
+  <Axle_NoEntryCell>Axle: {0} has nowhere clear and unfogged at the map edge to drive in at.</Axle_NoEntryCell>
+  <Axle_NoPath>Axle: no path to target.</Axle_NoPath>
+  <Axle_NotAvailableNow>not available now</Axle_NotAvailableNow>
+  <Axle_Park>Park</Axle_Park>
+  <Axle_ParkDesc>Choose a parking spot and orientation.</Axle_ParkDesc>
+  <Axle_ParkedOnWorldMap>Parked on the world map</Axle_ParkedOnWorldMap>
+  <Axle_PendingMass>{0} ({1} kg)</Axle_PendingMass>
+  <Axle_ReachedSettlement>{0} has reached {1}.</Axle_ReachedSettlement>
+  <Axle_StillToLoad>Still to load: {0}</Axle_StillToLoad>
+  <Axle_UnderWay>Under way: {0} tiles to go</Axle_UnderWay>
+  <Axle_UnloadCargo>Unload cargo</Axle_UnloadCargo>
+  <Axle_UnloadCargoDesc>Take everything out of the cargo bay.</Axle_UnloadCargoDesc>
+  <Axle_WrongBay>{0} does not belong in the {1}.</Axle_WrongBay>
+  <Axle_CannotDriveHere>Cannot drive there</Axle_CannotDriveHere>
+  <Axle_DoesNotFitHere>The vehicle does not fit here.</Axle_DoesNotFitHere>
+  <Axle_DriveHere>Drive here</Axle_DriveHere>
+  <Axle_OutOfBounds>Out of bounds.</Axle_OutOfBounds>
+  <Axle_VehicleGone>The vehicle is gone.</Axle_VehicleGone>
+  <Axle_NoWayOffMap>Axle: there is no way off this map for the vehicle.</Axle_NoWayOffMap>
+  <Axle_ContentsTab>Contents</Axle_ContentsTab>
+</LanguageData>

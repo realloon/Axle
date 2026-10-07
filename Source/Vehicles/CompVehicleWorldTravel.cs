@@ -58,7 +58,7 @@ public class CompVehicleWorldTravel : ThingComp {
 
     /// <summary>So a player whose vehicle cannot reach the edge can see that the order is still standing.</summary>
     public override string? CompInspectStringExtra() => pendingDeparture.Valid
-        ? "Leaving for the world map, driving to the map edge first."
+        ? "Axle_LeavingForWorldMapInspect".Translate()
         : null;
 
     public override IEnumerable<Gizmo> CompGetGizmosExtra() {
@@ -69,15 +69,15 @@ public class CompVehicleWorldTravel : ThingComp {
         // No second trip while one is already under way: the way out is Cancel trip.
         if (!Departing) {
             yield return new Command_Action {
-                defaultLabel = "Depart to world map",
-                defaultDesc = "Choose a tile on the world map. The vehicle drives to the map edge first, then leaves.",
+                defaultLabel = "Axle_Depart".Translate(),
+                defaultDesc = "Axle_DepartDesc".Translate(),
                 icon = DepartTex,
                 action = delegate { ChooseDestination(vehicle); },
             };
         } else {
             yield return new Command_Action {
-                defaultLabel = "Cancel trip",
-                defaultDesc = "Stay on this map and settle where the vehicle is.",
+                defaultLabel = "Axle_CancelTrip".Translate(),
+                defaultDesc = "Axle_CancelTripDesc".Translate(),
                 // A cancel icon for a cancel, as in vanilla's own cancel commands.
                 icon = CancelTex,
                 action = delegate {
@@ -114,8 +114,8 @@ public class CompVehicleWorldTravel : ThingComp {
             extraLabelGetter: target => !target.Tile.Valid
                 ? ""
                 : Find.WorldReachability.CanReach(origin, target.Tile)
-                    ? "Drive here"
-                    : "Cannot drive there",
+                    ? "Axle_DriveHere".Translate().RawText
+                    : "Axle_CannotDriveHere".Translate().RawText,
             originForClosest: origin,
             showCancelButton: true);
     }
@@ -144,7 +144,7 @@ public class CompVehicleWorldTravel : ThingComp {
     /// <summary>Orders the drive out of the map, remembering what to do at the far end.</summary>
     private bool SetOff(Vehicle vehicle, PlanetTile destination, VehicleArrivalAction? action) {
         if (!VehicleWorldTravel.TryFindExitCell(vehicle, vehicle.Map, out var edgeCell)) {
-            Messages.Message("Axle: there is no way off this map for the vehicle.", MessageTypeDefOf.RejectInput,
+            Messages.Message("Axle_NoWayOffMap".Translate(), MessageTypeDefOf.RejectInput,
                 historical: false);
             return false;
         }

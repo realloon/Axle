@@ -24,7 +24,7 @@ public class VehicleArrivalAction_Enter : VehicleArrivalAction {
     /// <summary>Vanilla's wording for this action, so it reads the same as a caravan's.</summary>
     protected override string Label => "EnterMap".Translate(mapParent.Label);
 
-    public override string ReportString => "Driving into " + mapParent.Label;
+    public override string ReportString => "Axle_DrivingInto".Translate(mapParent.Label);
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);

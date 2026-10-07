@@ -22,8 +22,8 @@ public class Designator_ParkVehicle : Designator {
 
     public Designator_ParkVehicle(Vehicle vehicle) {
         this.vehicle = vehicle;
-        defaultLabel = "Park";
-        defaultDesc = "Choose a parking spot and orientation.";
+        defaultLabel = "Axle_Park".Translate();
+        defaultDesc = "Axle_ParkDesc".Translate();
         icon = TexCommand.Install;
         soundSucceeded = SoundDefOf.Designate_PlaceBuilding;
         useMouseIcon = true;
@@ -70,15 +70,15 @@ public class Designator_ParkVehicle : Designator {
 
     public override AcceptanceReport CanDesignateCell(IntVec3 c) {
         if (vehicle is not { Spawned: true } || vehicle.Map != Map) {
-            return "The vehicle is gone.";
+            return "Axle_VehicleGone".Translate();
         }
 
         if (!c.InBounds(Map)) {
-            return "Out of bounds.";
+            return "Axle_OutOfBounds".Translate();
         }
 
         if (!vehicle.CanParkAt(c, placingBucket)) {
-            return "The vehicle does not fit here.";
+            return "Axle_DoesNotFitHere".Translate();
         }
 
         return AcceptanceReport.WasAccepted;

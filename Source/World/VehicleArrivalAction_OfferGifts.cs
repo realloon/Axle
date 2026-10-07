@@ -23,7 +23,7 @@ public class VehicleArrivalAction_OfferGifts : VehicleArrivalAction {
 
     protected override string Label => "OfferGifts".Translate();
 
-    public override string ReportString => "Driving to offer gifts to " + settlement.Label;
+    public override string ReportString => "Axle_DrivingToOfferGifts".Translate(settlement.Label);
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);

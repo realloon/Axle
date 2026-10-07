@@ -26,7 +26,7 @@ public class VehicleArrivalAction_Trade : VehicleArrivalAction {
 
     protected override string Label => "TradeWithSettlement".Translate(settlement.Label);
 
-    public override string ReportString => "Driving to trade with " + settlement.Label;
+    public override string ReportString => "Axle_DrivingToTrade".Translate(settlement.Label);
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);

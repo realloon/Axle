@@ -179,7 +179,7 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         // Vanilla's own guard: an arrival action that stops being possible on the way ends the journey with a
         // word to the player, rather than being quietly dropped when the vehicle gets there.
         if (moving && arrivalAction != null && !arrivalAction.StillValid(owner.Vehicle, destTile).Accepted) {
-            Messages.Message("Axle: " + owner.Label + " can no longer do that at its destination.", owner,
+            Messages.Message("Axle_ActionNoLongerValid".Translate(owner.Label), owner,
                 MessageTypeDefOf.NegativeEvent, historical: false);
             StopDead();
             return;
@@ -316,12 +316,12 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
                 return;
             }
 
-            Messages.Message("Axle: " + owner.Label + " has arrived, but cannot do that here after all.", owner,
+            Messages.Message("Axle_ArrivedActionFailed".Translate(owner.Label), owner,
                 MessageTypeDefOf.NegativeEvent, historical: false);
             return;
         }
 
-        Messages.Message("Axle: " + owner.Label + " has arrived at its destination.", owner,
+        Messages.Message("Axle_Arrived".Translate(owner.Label), owner,
             MessageTypeDefOf.TaskCompletion);
     }
 

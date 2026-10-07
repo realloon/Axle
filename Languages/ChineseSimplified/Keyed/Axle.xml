@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <Axle_ActionNoLongerValid>Axle：{0} 已无法在目的地执行该操作。</Axle_ActionNoLongerValid>
+  <Axle_ActionRefused>{0}（{1}）</Axle_ActionRefused>
+  <Axle_AlreadyContained>{0} 已经在另一个容器里。</Axle_AlreadyContained>
+  <Axle_Arrived>Axle：{0} 已抵达目的地。</Axle_Arrived>
+  <Axle_ArrivedActionFailed>Axle：{0} 已抵达，但在这里仍然无法执行该操作。</Axle_ArrivedActionFailed>
+  <Axle_ArrivedLetter>Axle：已抵达</Axle_ArrivedLetter>
+  <Axle_ArrivedToAttack>Axle：抵达并发起进攻</Axle_ArrivedToAttack>
+  <Axle_BayFull>{0}已满。</Axle_BayFull>
+  <Axle_BayLine>{0}：{1}</Axle_BayLine>
+  <Axle_BaySeparator>{0}   {1}</Axle_BaySeparator>
+  <Axle_Board>登上{0}</Axle_Board>
+  <Axle_BoardNoCrewBay>它没有乘员舱</Axle_BoardNoCrewBay>
+  <Axle_BoardNoPath>无路径</Axle_BoardNoPath>
+  <Axle_BoardRefused>登上{0}（{1}）</Axle_BoardRefused>
+  <Axle_BoardVehicleGone>载具已不在</Axle_BoardVehicleGone>
+  <Axle_CancelLoad>取消装载</Axle_CancelLoad>
+  <Axle_CancelLoadDesc>停止装载。已经装上车的物品留在车上。</Axle_CancelLoadDesc>
+  <Axle_CancelTrip>取消行程</Axle_CancelTrip>
+  <Axle_CancelTripDesc>留在本地图，就在载具当前位置停下。</Axle_CancelTripDesc>
+  <Axle_CannotBoard>Axle：无法登车：{0}</Axle_CannotBoard>
+  <Axle_CannotDriveThere>Axle：载具无法开到这里。</Axle_CannotDriveThere>
+  <Axle_CannotFinishLoading>Axle：{0} 无法完成装载：{1}。</Axle_CannotFinishLoading>
+  <Axle_CargoUsage>{0} / {1} 千克</Axle_CargoUsage>
+  <Axle_CrewUsage>{0} / {1} 人</Axle_CrewUsage>
+  <Axle_Depart>远行</Axle_Depart>
+  <Axle_DepartDesc>在世界地图上选择目标格。载具会先行驶到地图边缘，然后离图。</Axle_DepartDesc>
+  <Axle_DepartDisabled>Axle：载具正在前往世界地图。</Axle_DepartDisabled>
+  <Axle_Disembark>乘员下车</Axle_Disembark>
+  <Axle_DisembarkDesc>命令乘员舱内所有人下车。</Axle_DisembarkDesc>
+  <Axle_DoesNotFit>Axle：载具无法停放在那里。</Axle_DoesNotFit>
+  <Axle_DrivingInto>驶入 {0}</Axle_DrivingInto>
+  <Axle_DrivingToAttack>前往进攻 {0}</Axle_DrivingToAttack>
+  <Axle_DrivingToOfferGifts>前往向 {0} 赠送礼物</Axle_DrivingToOfferGifts>
+  <Axle_DrivingToTrade>前往与 {0} 贸易</Axle_DrivingToTrade>
+  <Axle_DrivingToVisit>前往拜访 {0}</Axle_DrivingToVisit>
+  <Axle_Halt>停下</Axle_Halt>
+  <Axle_HaltDesc>原地停留，但不放弃路线。再次点击继续前进。</Axle_HaltDesc>
+  <Axle_HowMuchAboard>要装多少</Axle_HowMuchAboard>
+  <Axle_LeavingForWorldMap>Axle：{0} 正在前往世界地图。</Axle_LeavingForWorldMap>
+  <Axle_LeavingForWorldMapInspect>正在前往世界地图，先行驶到地图边缘。</Axle_LeavingForWorldMapInspect>
+  <Axle_LoadCargo>装载货物</Axle_LoadCargo>
+  <Axle_LoadCargoDesc>选择要装入货舱的物品，搬运工会上门取货。</Axle_LoadCargoDesc>
+  <Axle_LoadForbidden>{0} 已被禁止</Axle_LoadForbidden>
+  <Axle_LoadOrderStale>它还要的东西已经不在了，订单需要重新打开</Axle_LoadOrderStale>
+  <Axle_LoadTitle>装载 {0}</Axle_LoadTitle>
+  <Axle_NoCrewBay>Axle：这辆载具没有乘员舱。</Axle_NoCrewBay>
+  <Axle_NoEntryCell>Axle：{0} 在地图边缘找不到既通畅又没有迷雾的入图点。</Axle_NoEntryCell>
+  <Axle_NoPath>Axle：找不到通往目标的路径。</Axle_NoPath>
+  <Axle_NotAvailableNow>当前不可用</Axle_NotAvailableNow>
+  <Axle_Park>泊车</Axle_Park>
+  <Axle_ParkDesc>选择停放位置与朝向。</Axle_ParkDesc>
+  <Axle_ParkedOnWorldMap>停驻在世界地图上</Axle_ParkedOnWorldMap>
+  <Axle_PendingMass>{0}（{1} 千克）</Axle_PendingMass>
+  <Axle_ReachedSettlement>{0} 已抵达 {1}。</Axle_ReachedSettlement>
+  <Axle_StillToLoad>待装载：{0}</Axle_StillToLoad>
+  <Axle_UnderWay>行进中：还剩 {0} 格</Axle_UnderWay>
+  <Axle_UnloadCargo>卸载货物</Axle_UnloadCargo>
+  <Axle_UnloadCargoDesc>把货舱里的东西全部取出。</Axle_UnloadCargoDesc>
+  <Axle_WrongBay>{0} 不能放进{1}。</Axle_WrongBay>
+  <Axle_CannotDriveHere>无法开到这里</Axle_CannotDriveHere>
+  <Axle_DoesNotFitHere>载具放不下这里。</Axle_DoesNotFitHere>
+  <Axle_DriveHere>开到这里</Axle_DriveHere>
+  <Axle_OutOfBounds>超出地图边界。</Axle_OutOfBounds>
+  <Axle_VehicleGone>载具已不在。</Axle_VehicleGone>
+  <Axle_NoWayOffMap>Axle：载具无法离开本地图。</Axle_NoWayOffMap>
+  <Axle_ContentsTab>内容</Axle_ContentsTab>
+</LanguageData>

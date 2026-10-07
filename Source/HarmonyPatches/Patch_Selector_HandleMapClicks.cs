@@ -41,7 +41,7 @@ public static class Patch_Selector_HandleMapClicks {
             // click, the same way the follower reports a destination it cannot path to.
             if (vehicle.GetComp<CompVehicleWorldTravel>()?.Departing == true) {
                 refused = true;
-                Messages.Message("Axle: " + vehicle.LabelShort + " is leaving for the world map.", vehicle,
+                Messages.Message("Axle_LeavingForWorldMap".Translate(vehicle.LabelShort), vehicle,
                     MessageTypeDefOf.RejectInput, historical: false);
                 continue;
             }

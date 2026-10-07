@@ -37,7 +37,7 @@ public class Dialog_LoadVehicleCargo : Window {
             transferables,
             sourceLabel: null,
             destinationLabel: null,
-            sourceCountDesc: "Axle: how much to have aboard",
+            sourceCountDesc: "Axle_HowMuchAboard".Translate(),
             drawMass: true,
             ignorePawnInventoryMass: IgnorePawnsInventoryMode.IgnoreIfAssignedToUnload,
             availableMassGetter: () => cargo.FreeCargoMass - AddedMass());
@@ -128,7 +128,7 @@ public class Dialog_LoadVehicleCargo : Window {
         var title = new Rect(0f, 0f, inRect.width, 35f);
         Text.Font = GameFont.Medium;
         Text.Anchor = TextAnchor.MiddleCenter;
-        Widgets.Label(title, "Load " + cargo.parent.LabelShort);
+        Widgets.Label(title, "Axle_LoadTitle".Translate(cargo.parent.LabelShort));
         Text.Anchor = TextAnchor.UpperLeft;
         Text.Font = GameFont.Small;
 

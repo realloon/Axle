@@ -36,7 +36,7 @@ public class JobDriver_BoardVehicle : JobDriver {
             // than guarded on every tick of the walk.
             var crew = Cargo?.Bay(CargoBayKind.Crew);
             if (crew == null) {
-                Messages.Message("Axle: the vehicle has no crew bay.", pawn, MessageTypeDefOf.RejectInput,
+                Messages.Message("Axle_NoCrewBay".Translate(), pawn, MessageTypeDefOf.RejectInput,
                     historical: false);
                 EndJobWith(JobCondition.Incompletable);
                 return;
@@ -46,7 +46,7 @@ public class JobDriver_BoardVehicle : JobDriver {
             if (report.Accepted) return;
 
             // The seat can be taken while the pawn walks over, so say what actually went wrong.
-            Messages.Message("Axle: cannot board: " + report.Reason, pawn, MessageTypeDefOf.RejectInput,
+            Messages.Message("Axle_CannotBoard".Translate(report.Reason), pawn, MessageTypeDefOf.RejectInput,
                 historical: false);
             EndJobWith(JobCondition.Incompletable);
         };

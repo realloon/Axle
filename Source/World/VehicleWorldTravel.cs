@@ -17,7 +17,7 @@ public static class VehicleWorldTravel {
         if (!tile.Valid) return;
         if (vehicle.follower.StartPath(tile, arrivalAction)) return;
 
-        Messages.Message("Axle: the vehicle cannot drive there.", vehicle, MessageTypeDefOf.RejectInput,
+        Messages.Message("Axle_CannotDriveThere".Translate(), vehicle, MessageTypeDefOf.RejectInput,
             historical: false);
     }
 
@@ -49,7 +49,7 @@ public static class VehicleWorldTravel {
         var vehicle = world.Vehicle;
 
         if (!TryFindEdgeCell(vehicle, map, out var cell)) {
-            Messages.Message("Axle: there is nowhere at the map edge for the vehicle to drive in.",
+            Messages.Message("Axle_NoEntryCell".Translate(vehicle.LabelShort),
                 MessageTypeDefOf.RejectInput, historical: false);
             return;
         }
@@ -72,7 +72,7 @@ public static class VehicleWorldTravel {
     /// when the vehicle arrives on a map.
     /// </summary>
     private static bool TryFindEdgeCell(Vehicle vehicle, Map map, out IntVec3 cell) =>
-        TryFindEdgeCell(vehicle, map, mustTouchEdge: false, out cell);
+        TryFindEdgeCell(vehicle, map, mustTouchEdge: false, mustBeUnfogged: true, out cell);
 
     /// <summary>
     /// A cell at the edge whose whole footprint fits and actually touches the boundary. Used when the vehicle
@@ -80,7 +80,7 @@ public static class VehicleWorldTravel {
     /// the vehicle parked there forever.
     /// </summary>
     public static bool TryFindExitCell(Vehicle vehicle, Map map, out IntVec3 cell) =>
-        TryFindEdgeCell(vehicle, map, mustTouchEdge: true, out cell);
+        TryFindEdgeCell(vehicle, map, mustTouchEdge: true, mustBeUnfogged: false, out cell);
 
     /// <summary>
     /// Whether the vehicle is standing out at the map edge. Deliberately a band rather than the single line
@@ -99,10 +99,21 @@ public static class VehicleWorldTravel {
     private static bool TouchesMapEdge(CellRect rect, Map map) =>
         rect.Min.x <= 0 || rect.Min.z <= 0 || rect.Max.x >= map.Size.x - 1 || rect.Max.z >= map.Size.z - 1;
 
-    private static bool TryFindEdgeCell(Vehicle vehicle, Map map, bool mustTouchEdge, out IntVec3 cell) {
+    /// <summary>
+    /// The cell to come in or go out at.
+    /// </summary>
+    /// <remarks>
+    /// Entry asks for cells outside the map's fog, exit does not. Vanilla avoids fog when it puts a party down
+    /// on a map - MultipleCaravansCellFinder, the wanderer-join and walk-in incidents all test Standable and
+    /// not Fogged - because a thing the player just sent somewhere must not silently appear where they cannot
+    /// see it. Leaving is the other way round: a vehicle already parked in fog has to be able to drive out,
+    /// and refusing it an exit would strand it on the world map for good.
+    /// </remarks>
+    private static bool TryFindEdgeCell(Vehicle vehicle, Map map, bool mustTouchEdge, bool mustBeUnfogged,
+        out IntVec3 cell) {
         var band = Mathf.Max(vehicle.def.size.x, vehicle.def.size.z);
         var candidates = EdgeBand(map, band)
-            .Where(c => Fits(vehicle, map, c, mustTouchEdge)).ToList();
+            .Where(c => Fits(vehicle, map, c, mustTouchEdge, mustBeUnfogged)).ToList();
 
         // Vanilla's edge-entry bias: usually arrive along a road. A road tile is a rim cell, and a footprint
         // can never be centred on the rim - half of it would be off the map - so the road picks the line to
@@ -112,7 +123,7 @@ public static class VehicleWorldTravel {
                 var step = InwardStep(map, road);
                 for (var i = 1; i <= band; i++) {
                     var c = road + step * i;
-                    if (!Fits(vehicle, map, c, mustTouchEdge)) continue;
+                    if (!Fits(vehicle, map, c, mustTouchEdge, mustBeUnfogged)) continue;
 
                     cell = c;
                     return true;
@@ -175,7 +186,7 @@ public static class VehicleWorldTravel {
     /// building rules about interaction cells. Standing is what rules out walls, water and buildings while
     /// still allowing grass and filth, so the vehicle can never arrive inside something solid.
     /// </remarks>
-    private static bool Fits(Vehicle vehicle, Map map, IntVec3 cell, bool mustTouchEdge) {
+    private static bool Fits(Vehicle vehicle, Map map, IntVec3 cell, bool mustTouchEdge, bool mustBeUnfogged) {
         var rect = GenAdj.OccupiedRect(cell, InwardRot(map, cell), vehicle.def.size);
         if (!rect.InBounds(map)) {
             return false;
@@ -186,7 +197,7 @@ public static class VehicleWorldTravel {
         }
 
         foreach (var c in rect) {
-            if (!c.Standable(map)) {
+            if (!c.Standable(map) || (mustBeUnfogged && c.Fogged(map))) {
                 return false;
             }
         }

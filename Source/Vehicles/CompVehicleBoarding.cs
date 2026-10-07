@@ -18,8 +18,8 @@ public class CompVehicleBoarding : ThingComp {
     public override IEnumerable<FloatMenuOption> CompFloatMenuOptions(Pawn selPawn) {
         var report = CanBoard(selPawn);
         yield return report.Accepted
-            ? new FloatMenuOption("Board", delegate { Board(selPawn); })
-            : new FloatMenuOption("Board (" + report.Reason + ")", null);
+            ? new FloatMenuOption("Axle_Board".Translate(parent.Label), delegate { Board(selPawn); })
+            : new FloatMenuOption("Axle_BoardRefused".Translate(parent.Label, report.Reason), null);
     }
 
     public override IEnumerable<FloatMenuOption> CompMultiSelectFloatMenuOptions(IEnumerable<Pawn> selPawns) {
@@ -35,11 +35,12 @@ public class CompVehicleBoarding : ThingComp {
         }
 
         if (boarders.Count == 0) {
-            yield return new FloatMenuOption("Board (" + (refused ?? "no path") + ")", null);
+            yield return new FloatMenuOption(
+                "Axle_BoardRefused".Translate(parent.Label, refused ?? "Axle_BoardNoPath".Translate()), null);
             yield break;
         }
 
-        yield return new FloatMenuOption("Board", delegate {
+        yield return new FloatMenuOption("Axle_Board".Translate(parent.Label), delegate {
             foreach (var pawn in boarders) {
                 // The menu is built now and clicked later, so the seat may be gone by now.
                 if (CanBoard(pawn).Accepted) {
@@ -57,8 +58,8 @@ public class CompVehicleBoarding : ThingComp {
 
         // Copied out non-nullable so the closure below does not carry a maybe-null bay.
         yield return new Command_Action {
-            defaultLabel = "Disembark crew",
-            defaultDesc = "Order everyone in the crew bay to get out.",
+            defaultLabel = "Axle_Disembark".Translate(),
+            defaultDesc = "Axle_DisembarkDesc".Translate(),
             icon = TexCommand.ReleaseAnimals,
             action = crew.EjectAll,
         };
@@ -66,12 +67,12 @@ public class CompVehicleBoarding : ThingComp {
 
     private AcceptanceReport CanBoard(Pawn pawn) {
         if (parent is not Vehicle { Spawned: true }) {
-            return "the vehicle is gone";
+            return "Axle_BoardVehicleGone".Translate();
         }
 
         var crew = Crew;
         if (crew == null) {
-            return "it has no crew bay";
+            return "Axle_BoardNoCrewBay".Translate();
         }
 
         var report = crew.CanAccept(pawn);
@@ -79,7 +80,9 @@ public class CompVehicleBoarding : ThingComp {
             return report.Reason;
         }
 
-        return pawn.CanReach(parent, PathEndMode.Touch, Danger.Deadly) ? AcceptanceReport.WasAccepted : "no path";
+        return pawn.CanReach(parent, PathEndMode.Touch, Danger.Deadly)
+            ? AcceptanceReport.WasAccepted
+            : "Axle_BoardNoPath".Translate();
     }
 
     private void Board(Pawn pawn) {

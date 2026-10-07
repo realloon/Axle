@@ -41,7 +41,7 @@ public class CompVehicleLoading : ThingComp {
         if (cargo == null || parent is not { Spawned: true }) yield break;
 
         yield return new Command_Action {
-            defaultLabel = "Load cargo",
+            defaultLabel = "Axle_LoadCargo".Translate(),
             defaultDesc = LoadDesc(cargo),
             icon = LoadCommandTex,
             action = delegate { Find.WindowStack.Add(new Dialog_LoadVehicleCargo(cargo)); },
@@ -49,8 +49,8 @@ public class CompVehicleLoading : ThingComp {
 
         if (cargo.HasLoadOrder) {
             yield return new Command_Action {
-                defaultLabel = "Cancel load",
-                defaultDesc = "Stop loading. Anything already aboard stays aboard.",
+                defaultLabel = "Axle_CancelLoad".Translate(),
+                defaultDesc = "Axle_CancelLoadDesc".Translate(),
                 icon = CancelLoadTex,
                 action = delegate {
                     SoundDefOf.Designate_Cancel.PlayOneShotOnCamera();
@@ -65,8 +65,8 @@ public class CompVehicleLoading : ThingComp {
         if (cargoBay is not { Count: > 0 }) yield break;
 
         yield return new Command_Action {
-            defaultLabel = "Unload cargo",
-            defaultDesc = "Take everything out of the cargo bay.",
+            defaultLabel = "Axle_UnloadCargo".Translate(),
+            defaultDesc = "Axle_UnloadCargoDesc".Translate(),
             icon = UnloadCommandTex,
             action = cargoBay.EjectAll,
         };
@@ -74,8 +74,8 @@ public class CompVehicleLoading : ThingComp {
 
     private static string LoadDesc(CompVehicleCargo cargo) {
         var pending = PendingLabel(cargo);
-        return "Choose what to load into the cargo bay. Haulers will bring it over."
-               + (pending.NullOrEmpty() ? "" : "\n\nStill to load: " + pending);
+        return "Axle_LoadCargoDesc".Translate().RawText
+               + (pending.NullOrEmpty() ? "" : "\n\n" + "Axle_StillToLoad".Translate(pending));
     }
 
     /// <summary>What the plan still owes, in the cargo bay's own unit: kg once weighed, else a stack count.</summary>
@@ -98,7 +98,7 @@ public class CompVehicleLoading : ThingComp {
         }
 
         return mass > 0f
-            ? stacks + " (" + mass.ToString("F0") + " kg)"
+            ? "Axle_PendingMass".Translate(stacks, mass.ToString("F0"))
             : stacks.ToString();
     }
 }

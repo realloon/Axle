@@ -86,7 +86,7 @@ public abstract class VehicleArrivalAction : IExposable {
         };
 
         if (!report.Accepted) {
-            command.Disable(report.FailMessage.NullOrEmpty() ? "not available now" : report.FailMessage);
+            command.Disable(report.FailMessage.NullOrEmpty() ? "Axle_NotAvailableNow".Translate() : report.FailMessage);
         }
 
         return command;
@@ -100,7 +100,9 @@ public abstract class VehicleArrivalAction : IExposable {
         }
 
         // Not every refusal carries a reason with it, and an empty bracket would read as a bug.
-        var reason = report.FailMessage.NullOrEmpty() ? "not available now" : report.FailMessage;
-        return new FloatMenuOption(action.Label + " (" + reason + ")", null);
+        var reason = report.FailMessage.NullOrEmpty()
+            ? "Axle_NotAvailableNow".Translate().RawText
+            : report.FailMessage;
+        return new FloatMenuOption("Axle_ActionRefused".Translate(action.Label, reason), null);
     }
 }

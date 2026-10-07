@@ -89,8 +89,8 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
 
     /// <summary>Used versus capacity, in this bay's own unit.</summary>
     public string Usage => props.kind == CargoBayKind.Crew
-        ? Count + " / " + props.seats
-        : MassUsage.ToString("F0") + " / " + props.massCapacity.ToString("F0") + " kg";
+        ? "Axle_CrewUsage".Translate(Count, props.seats)
+        : "Axle_CargoUsage".Translate(MassUsage.ToString("F0"), props.massCapacity.ToString("F0"));
 
     public bool Accepts(Thing? thing) => thing != null && props.kind switch {
         CargoBayKind.Crew => thing is Pawn,
@@ -100,10 +100,12 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
 
     public AcceptanceReport CanAccept(Thing thing) {
         if (!Accepts(thing)) {
-            return thing.LabelShort + " does not belong in the " + props.label + ".";
+            return "Axle_WrongBay".Translate(thing.LabelShort, props.label);
         }
 
-        return AcceptableCount(thing) > 0 ? AcceptanceReport.WasAccepted : "The " + props.label + " is full.";
+        return AcceptableCount(thing) > 0
+            ? AcceptanceReport.WasAccepted
+            : "Axle_BayFull".Translate(props.label);
     }
 
     /// <summary>
@@ -150,13 +152,7 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
         }
 
         if (!cargo.hold.TryAdd(thing)) {
-            return thing.LabelShort + " is already inside another container.";
-        }
-
-        // Riders stay on the colonist bar, so vanilla asks them what they are doing; without a job of their
-        // own the think tree hands them IdleWhileDespawned, whose driver logs an error about exactly that.
-        if (thing is Pawn rider) {
-            rider.jobs.StartJob(JobMaker.MakeJob(AxleJobDefOf.Axle_RidingVehicle), JobCondition.InterruptForced);
+            return "Axle_AlreadyContained".Translate(thing.LabelShort);
         }
 
         return AcceptanceReport.WasAccepted;
