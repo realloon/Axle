@@ -20,11 +20,13 @@ public static class VehicleTurrets {
 
     static VehicleTurrets() {
         foreach (var def in DefDatabase<ThingDef>.AllDefsListForReading) {
-            var path = def.GetModExtension<VehicleProperties>()?.turretTexPath;
-            if (!path.NullOrEmpty()) {
-                Materials[def] = MaterialPool.MatFrom(ContentFinder<Texture2D>.Get(path), ShaderDatabase.Cutout,
-                    Color.white);
+            var props = def.GetModExtension<VehicleProperties>();
+            if (props == null || props.turretTexPath.NullOrEmpty()) {
+                continue;
             }
+
+            Materials[def] = MaterialPool.MatFrom(ContentFinder<Texture2D>.Get(props.turretTexPath),
+                ShaderDatabase.Cutout, Color.white);
         }
     }
 

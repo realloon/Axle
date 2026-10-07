@@ -51,6 +51,10 @@
       <MarketValue>1000</MarketValue>
       <Mass>200</Mass>
     </statBases>
+    <!-- The menu icon is not the plain east sprite: vanilla fills a comp menu option's icon from the thing, and
+         a body with no turret on it reads as a mistake. Composed from the same two textures, with the turret
+         placed by the same rule the vehicle is drawn with. Regenerate it if the art or the offsets change. -->
+    <uiIconPath>Axle/Vehicle/VehicleIcon</uiIconPath>
     <graphicData>
       <texPath>Axle/Vehicle/Vehicle</texPath>
       <graphicClass>Graphic_Multi</graphicClass>
