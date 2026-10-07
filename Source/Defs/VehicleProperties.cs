@@ -20,6 +20,21 @@ public class VehicleProperties : DefModExtension {
     [UsedImplicitly]
     public readonly int worldTicksPerTile = 1650;
 
+    /// <summary>
+    /// Below this speed, measured in cells per second, a vehicle shoves people out of its way instead of
+    /// running into them. Well under a driving speed, so it is really "a vehicle slow enough to be walked
+    /// around" against "a vehicle coming at you".
+    /// </summary>
+    [UsedImplicitly]
+    public readonly float impactSpeed = 2f;
+
+    /// <summary>
+    /// Damage dealt to whoever the vehicle runs into, mirroring how vanilla crushes someone with a collapsed
+    /// roof: the same DamageDefOf.Crush, and the same 15-30 that a thin roof deals.
+    /// </summary>
+    [UsedImplicitly]
+    public readonly IntRange impactDamage = new(15, 30);
+
     /// <summary>Turn rate, in degrees per second.</summary>
     [UsedImplicitly]
     public readonly float turnSpeed = 120f;

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- Blunt trauma from a vehicle hitting someone. Inherits everything from vanilla's Blunt - the blunt
+       damage worker, bruises on the skin and crush wounds inside, and the stun - and only says something
+       else when it kills, since "beaten to death" would be the wrong story. -->
+  <DamageDef ParentName="BluntBase">
+    <defName>Axle_VehicleImpact</defName>
+    <label>impact</label>
+    <deathMessage>{0} has been run over.</deathMessage>
+  </DamageDef>
+</Defs>

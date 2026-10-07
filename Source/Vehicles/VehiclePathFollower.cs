@@ -35,6 +35,7 @@ public class VehiclePathFollower : IExposable {
     private long plannedTerrainRevision;
     private int plannedParkedRevision;
     private readonly List<Hold> holds = [];
+    private Vector3 lastTickPos;
     private Vector3 smoothedPos;
     private int lastTweenFrame = -1;
 
@@ -42,6 +43,12 @@ public class VehiclePathFollower : IExposable {
     public int PathIndex { get; private set; }
 
     public float Heading => heading;
+
+    /// <summary>
+    /// Cells per second covered over the previous tick. Measured rather than read from the vehicle's move
+    /// speed, because turning on the spot and reversing in move at nothing like the configured speed.
+    /// </summary>
+    public float Speed { get; private set; }
     public IReadOnlyList<IntVec3> Path => cells;
 
     public void AddHold(Hold hold) {
@@ -99,6 +106,8 @@ public class VehiclePathFollower : IExposable {
         planStart = vehicle.Position;
         holds.Clear();
         smoothedPos = pos;
+        lastTickPos = pos;
+        Speed = 0f;
         lastTweenFrame = -1;
     }
 
@@ -221,6 +230,9 @@ public class VehiclePathFollower : IExposable {
     }
 
     public void Tick(int delta) {
+        Speed = (pos - lastTickPos).magnitude * GenTicks.TicksPerRealSecond / Mathf.Max(1, delta);
+        lastTickPos = pos;
+
         if (!Moving || IsHeld() || ReplanIfBlocked()) return;
 
         var dt = delta / 60f;
@@ -433,6 +445,8 @@ public class VehiclePathFollower : IExposable {
         hasPending = false;
         parking = false;
         smoothedPos = pos;
+        lastTickPos = pos;
+        Speed = 0f;
         lastTweenFrame = -1;
     }
 }

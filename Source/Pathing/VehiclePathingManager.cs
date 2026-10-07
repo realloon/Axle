@@ -22,6 +22,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     private readonly List<IntVec3> deliveredPath = [];
     private readonly List<byte> deliveredActions = [];
     private readonly List<float> deliveredHeadings = [];
+    private readonly List<Pawn> blockedPawns = [];
     private readonly List<IntVec3> footprintScratch = [];
     private readonly List<IntVec3> routeScratch = [];
     private readonly List<int> cornerIndices = [];
@@ -658,14 +659,30 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             blocker.Position = cell;
             blocker.SpawnSetup(map, respawningAfterLoad: false);
             vehicle.parkedBlockers.Add(blocker);
+        }
 
-            // Same recovery RimWorld does when a wall appears under a pawn: nudge it out.
+        // Nudge anyone the vehicle has just parked on, and only once every blocker is in place. Recovering a
+        // pawn moves it, which edits the thing list of the cell it was standing on, so the cells are walked
+        // first and the pawns moved afterwards; doing it per cell would also shove a pawn into a cell that is
+        // not blocked yet and shove it again on the next pass.
+        blockedPawns.Clear();
+        foreach (var offset in footprint.cells) {
+            var cell = footprint.cell + offset;
+            if (!cell.InBounds(map)) continue;
+
             foreach (var thing in cell.GetThingList(map)) {
-                if (thing is Pawn pawn) {
-                    pawn.pather.TryRecoverFromUnwalkablePosition(error: false);
+                // One creature can cover several cells, and must only be recovered once.
+                if (thing is Pawn pawn && !blockedPawns.Contains(pawn)) {
+                    blockedPawns.Add(pawn);
                 }
             }
         }
+
+        foreach (var pawn in blockedPawns) {
+            pawn.pather.TryRecoverFromUnwalkablePosition(error: false);
+        }
+
+        blockedPawns.Clear();
     }
 
     private static void DespawnBlockers(Vehicle vehicle) {

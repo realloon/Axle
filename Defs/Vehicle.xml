@@ -38,6 +38,14 @@
       <li Class="Axle.Vehicles.CompProperties_VehicleBoarding" />
       <li Class="Axle.Vehicles.CompProperties_VehicleLoading" />
       <li Class="Axle.Vehicles.CompProperties_VehicleWorldTravel" />
+      <!-- Pawns within this many cells of a vehicle that is actually driving get out of the way. Eight is
+           vanilla's own flee-from-a-hostile distance. -->
+      <!-- Anyone standing on the vehicle's body while it drives gets shoved clear, or run into when the
+           vehicle is moving at speed. Tuning lives in the vehicle's own properties below. -->
+      <li Class="Axle.Vehicles.CompProperties_VehicleImpact" />
+      <li Class="Axle.Vehicles.CompProperties_VehicleScare">
+        <frightenRadius>8</frightenRadius>
+      </li>
     </comps>
     <inspectorTabs>
       <li>Axle.Vehicles.ITab_VehicleCargo</li>
