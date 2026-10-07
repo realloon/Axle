@@ -1,5 +1,5 @@
-using HarmonyLib;
 using JetBrains.Annotations;
+using HarmonyLib;
 using UnityEngine;
 using RimWorld;
 using Verse;
@@ -23,7 +23,7 @@ public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
 
     [HarmonyPrefix]
     [UsedImplicitly]
-    public static bool Prefix(object obj, Material overrideMat) {
+    public static bool Prefix(object obj, Material? overrideMat) {
         if (obj is not Vehicle vehicle) {
             return true;
         }
@@ -32,7 +32,7 @@ public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
         return false;
     }
 
-    private static void DrawOriented(Vehicle vehicle, Material overrideMat) {
+    private static void DrawOriented(Vehicle vehicle, Material? overrideMat) {
         var center = vehicle.DrawPos;
 
         // The same short "jump" vanilla applies when a thing is selected.
@@ -52,8 +52,8 @@ public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
         var cornerRotation = 0f;
         for (var i = 0; i < 4; i++) {
             // Corner order matches vanilla: (-x,-z), (+x,-z), (+x,+z), (-x,+z).
-            var localX = i == 0 || i == 3 ? -halfX : halfX;
-            var localZ = i == 0 || i == 1 ? -halfZ : halfZ;
+            var localX = i is 0 or 3 ? -halfX : halfX;
+            var localZ = i is 0 or 1 ? -halfZ : halfZ;
 
             // Rotate the corner offset into world space (+z is forward, +x is right).
             var worldX = localX * cos + localZ * sin;

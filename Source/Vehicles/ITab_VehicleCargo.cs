@@ -1,7 +1,6 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
-using RimWorld;
 using UnityEngine;
+using RimWorld;
 using Verse;
 
 namespace Axle.Vehicles;
@@ -13,6 +12,7 @@ namespace Axle.Vehicles;
 /// measures its load in its own unit (heads for the crew, kilograms for cargo).
 /// </summary>
 [UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class ITab_VehicleCargo : ITab_ContentsBase {
     public ITab_VehicleCargo() {
         labelKey = "Axle cargo";
@@ -32,9 +32,7 @@ public class ITab_VehicleCargo : ITab_ContentsBase {
 
     protected override void DoItemsLists(Rect inRect, ref float curY) {
         var cargo = Cargo;
-        if (cargo == null) {
-            return;
-        }
+        if (cargo == null) return;
 
         Widgets.BeginGroup(inRect);
         foreach (var bay in cargo.bays) {

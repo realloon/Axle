@@ -1,8 +1,7 @@
-using System.Collections.Generic;
-using System.Text;
 using JetBrains.Annotations;
-using RimWorld;
+using System.Text;
 using UnityEngine;
+using RimWorld;
 using Verse;
 using Verse.AI;
 using Verse.Sound;
@@ -10,13 +9,17 @@ using Verse.Sound;
 namespace Axle.Vehicles;
 
 [UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleCargo : CompProperties {
-    public List<CargoBayProperties> bays = new();
+    [UsedImplicitly]
+    public readonly List<CargoBayProperties> bays = [];
 
     /// <summary>Played when a person climbs in. Same two sounds vanilla's transporters use.</summary>
+    [UsedImplicitly]
     public SoundDef? pawnLoadedSound;
 
     /// <summary>Played when a person gets out.</summary>
+    [UsedImplicitly]
     public SoundDef? pawnExitSound;
 
     public CompProperties_VehicleCargo() {
@@ -51,11 +54,9 @@ public class CompProperties_VehicleCargo : CompProperties {
                 yield return "vehicle cargo has more than one " + bay.kind + " bay";
             }
 
-            if (bay.kind == CargoBayKind.Crew && bay.seats <= 0) {
+            if (bay is { kind: CargoBayKind.Crew, seats: <= 0 }) {
                 yield return "vehicle crew bay '" + bay.key + "' has no seats";
-            }
-
-            if (bay.kind == CargoBayKind.Cargo && bay.massCapacity <= 0f) {
+            } else if (bay is { kind: CargoBayKind.Cargo, massCapacity: <= 0f }) {
                 yield return "vehicle cargo bay '" + bay.key + "' has no capacity";
             }
         }
@@ -73,14 +74,14 @@ public class CompProperties_VehicleCargo : CompProperties {
 public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thing> {
     public VehicleHold hold;
 
-    public List<CargoBay> bays = new();
+    public List<CargoBay> bays = [];
 
     /// <summary>
     /// What the player asked for but that is not aboard yet, in vanilla's transferable form. It is the
     /// contents tab's "to load" column, the Load dialog's starting counts, and what the hauling work giver
     /// reads to know what to send pawns after.
     /// </summary>
-    public List<TransferableOneWay> toLoad = new();
+    public List<TransferableOneWay> toLoad = [];
 
     /// <summary>Whether the player has already been told this order cannot progress, so they are told once.</summary>
     private bool notifiedCantLoadMore;
@@ -89,7 +90,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         hold = new VehicleHold(this);
     }
 
-    public CompProperties_VehicleCargo Props => (CompProperties_VehicleCargo)props;
+    private CompProperties_VehicleCargo Props => (CompProperties_VehicleCargo)props;
 
     /// <summary>
     /// What the order still needs fetched, in plan order.
@@ -118,9 +119,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     /// taken - the same way a transporter lists them.
     /// </summary>
     public bool AcceptsForLoad(Thing thing) {
-        return thing is { Spawned: true, Destroyed: false }
-               && thing is not Pawn
-               && Accepts(thing);
+        return thing is { Spawned: true, Destroyed: false } and not Pawn && Accepts(thing);
     }
 
     /// <summary>
@@ -133,9 +132,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     /// forbidden at all - would send haulers after a stack they must not touch while the other two treated
     /// the order as empty, which is how a job came to be handed out that could only fail.
     /// </remarks>
-    public bool CanLoad(Thing thing) {
-        return AcceptsForLoad(thing) && !thing.IsForbidden(Faction.OfPlayer);
-    }
+    public bool CanLoad(Thing thing) => AcceptsForLoad(thing) && !thing.IsForbidden(Faction.OfPlayer);
 
     /// <summary>
     /// Whether a load order is outstanding. Distinct from <see cref="AnythingLeftToLoad"/>: a plan can still
@@ -164,8 +161,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
         // Same way vanilla's contents tab stops haulers mid-trip.
         var pawns = parent.Map.mapPawns.AllPawnsSpawned;
-        for (var i = 0; i < pawns.Count; i++) {
-            var pawn = pawns[i];
+        foreach (var pawn in pawns) {
             if (pawn.CurJobDef == JobDefOf.HaulToContainer
                 && pawn.jobs.curDriver is JobDriver_HaulToContainer driver
                 && driver.Container == parent) {
@@ -189,7 +185,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     public override void Initialize(CompProperties newProps) {
         base.Initialize(newProps);
 
-        bays = new List<CargoBay>();
+        bays = [];
         foreach (var bayProps in Props.bays) {
             bays.Add(new CargoBay(this, bayProps));
         }
@@ -217,23 +213,20 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         return 0;
     }
 
-    public ThingOwner GetDirectlyHeldThings() {
-        return hold;
-    }
+    public ThingOwner GetDirectlyHeldThings() => hold;
 
     public void GetChildHolders(List<IThingHolder> outChildren) {
         ThingOwnerUtility.AppendThingHoldersFromThings(outChildren, hold);
     }
 
     public void AddToTheToLoadList(TransferableOneWay transferable, int count) {
-        if (!transferable.HasAnyThing || count <= 0) {
-            return;
-        }
+        if (!transferable.HasAnyThing || count <= 0) return;
 
         // A freshly written order deserves its own chance to report that it cannot be fulfilled.
         notifiedCantLoadMore = false;
 
-        var existing = TransferableUtility.TransferableMatching(transferable.AnyThing, toLoad, TransferAsOneMode.PodsOrCaravanPacking);
+        var existing = TransferableUtility.TransferableMatching(transferable.AnyThing, toLoad,
+            TransferAsOneMode.PodsOrCaravanPacking);
         if (existing != null) {
             foreach (var thing in transferable.things) {
                 if (!existing.things.Contains(thing)) {
@@ -254,16 +247,14 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         added.AdjustTo(count);
     }
 
-    /// <summary>Records that <paramref name="count"/> of a wanted thing arrived, and reports the remainder dropped from the plan.</summary>
-    public int SubtractFromToLoadList(Thing thing, int count) {
+    /// <summary>Records that <paramref name="count"/> of a wanted thing arrived.</summary>
+    private void SubtractFromToLoadList(Thing thing, int count) {
         var existing = TransferableUtility.TransferableMatching(thing, toLoad, TransferAsOneMode.PodsOrCaravanPacking);
-        if (existing == null || existing.CountToTransfer <= 0) {
-            return 0;
+        if (existing is not { CountToTransfer: > 0 }) {
+            return;
         }
 
-        var subtracted = Mathf.Min(existing.CountToTransfer, count);
-        existing.AdjustBy(-subtracted);
-        return subtracted;
+        existing.AdjustBy(-Mathf.Min(existing.CountToTransfer, count));
     }
 
     /// <summary>
@@ -276,7 +267,8 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         // blocked, so an unqualified Near drop would put a departing pawn under the hull. TryDrop leaves
         // the thing in the hold - and re-merges a partial split - when nowhere outside the hull will take it.
         var hull = parent.OccupiedRect();
-        hold.TryDrop(thing, parent.Position, parent.Map, ThingPlaceMode.Near, count, out _, null, cell => !hull.Contains(cell));
+        hold.TryDrop(thing, parent.Position, parent.Map, ThingPlaceMode.Near, count, out _, null,
+            cell => !hull.Contains(cell));
     }
 
     /// <summary>
@@ -333,7 +325,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
         // Not save compatibility: scribing a collection simply hands back no list at all when there was
         // nothing in it. Same idiom as Vehicle.ExposeData uses for parkedBlockers.
-        toLoad ??= new List<TransferableOneWay>();
+        toLoad ??= [];
     }
 
     public override void CompTick() {
@@ -342,8 +334,8 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         // Same cadence and shape as vanilla's transporter: every 60 ticks, when an order is outstanding but
         // nothing in it can be fetched, say so once. This is the case where a player would otherwise just
         // wonder why the count never reaches what they asked for.
-        if (!parent.IsHashIntervalTick(60) || !parent.Spawned
-            || notifiedCantLoadMore || !HasLoadOrder || AnythingLeftToLoad) {
+        if (!parent.IsHashIntervalTick(60) || !parent.Spawned || notifiedCantLoadMore || !HasLoadOrder ||
+            AnythingLeftToLoad) {
             return;
         }
 
@@ -374,9 +366,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
         // A vehicle that is replaced (held as a minified item, say) keeps its contents; anything else is
         // gone, and riding pawns must not go with it.
-        if (mode == DestroyMode.WillReplace) {
-            return;
-        }
+        if (mode == DestroyMode.WillReplace) return;
 
         hold.TryDropAll(parent.Position, map, ThingPlaceMode.Near);
     }

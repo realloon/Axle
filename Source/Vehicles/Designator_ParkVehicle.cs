@@ -113,9 +113,7 @@ public class Designator_ParkVehicle : Designator {
     public override void SelectedUpdate() {
         base.SelectedUpdate();
         var c = UI.MouseCell();
-        if (!c.InBounds(Map)) {
-            return;
-        }
+        if (!c.InBounds(Map)) return;
 
         var ok = CanDesignateCell(c).Accepted;
         var ghostCol = ok ? Designator_Place.CanPlaceColor : Designator_Place.CannotPlaceColor;
@@ -130,7 +128,5 @@ public class Designator_ParkVehicle : Designator {
         GenDraw.DrawInteractionCells(vehicle.def, c, cardinal);
     }
 
-    public override bool CanRemainSelected() {
-        return vehicle is { Spawned: true } && vehicle.Map == Map;
-    }
+    public override bool CanRemainSelected() => vehicle is { Spawned: true } && vehicle.Map == Map;
 }

@@ -1,7 +1,7 @@
+using UnityEngine;
 using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
-using UnityEngine;
 using Verse;
 
 namespace Axle.Pathing;
@@ -128,13 +128,14 @@ public sealed class VehicleNavigationGrid : IDisposable {
         job.Schedule(map.Size.x * map.Size.z * entries, 256).Complete();
     }
 
-    private void CollectAnchors(IntVec3 d, int sizeX, int sizeZ, int entries, NativeArray<int2> offsets,
+    private void CollectAnchors(IntVec3 d, int sizeX, int sizeZ, int entries,
+        NativeArray<int2> anchorOffsets,
         NativeArray<int> start, NativeArray<int> count) {
         for (var b = 0; b < entries; b++) {
             var s = start[b];
             var n = count[b];
             for (var i = 0; i < n; i++) {
-                var o = offsets[s + i];
+                var o = anchorOffsets[s + i];
                 var ax = d.x - o.x;
                 var az = d.z - o.y;
                 if (ax < 0 || ax >= sizeX || az < 0 || az >= sizeZ) continue;
@@ -246,10 +247,7 @@ public sealed class VehicleNavigationGrid : IDisposable {
 
     private static void Flatten(List<int2>[] lists, out NativeArray<int2> offsets, out NativeArray<int> starts,
         out NativeArray<int> counts) {
-        var total = 0;
-        foreach (var list in lists) {
-            total += list.Count;
-        }
+        var total = lists.Sum(list => list.Count);
 
         offsets = new NativeArray<int2>(total, Allocator.Persistent);
         starts = new NativeArray<int>(lists.Length, Allocator.Persistent);

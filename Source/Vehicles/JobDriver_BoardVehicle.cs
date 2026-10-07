@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
 using RimWorld;
 using Verse;
@@ -18,38 +17,37 @@ namespace Axle.Vehicles;
 /// That keeps chasing a moving vehicle bounded to the pather's own schedule, with no per-tick work here.
 /// </remarks>
 [UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class JobDriver_BoardVehicle : JobDriver {
     private const TargetIndex VehicleInd = TargetIndex.A;
 
     private CompVehicleCargo? Cargo => (job.GetTarget(VehicleInd).Thing as Vehicle)?.GetComp<CompVehicleCargo>();
 
-    public override bool TryMakePreToilReservations(bool errorOnFailed) {
-        return true;
-    }
+    public override bool TryMakePreToilReservations(bool errorOnFailed) => true;
 
     protected override IEnumerable<Toil> MakeNewToils() {
         this.FailOnDespawnedOrNull(VehicleInd);
 
         yield return Toils_Goto.GotoThing(VehicleInd, PathEndMode.Touch);
 
-        var board = ToilMaker.MakeToil("BoardVehicle");
+        var board = ToilMaker.MakeToil();
         board.initAction = delegate {
             // Whether a vehicle has a crew bay is a property of its def, so it is asked once here rather
             // than guarded on every tick of the walk.
             var crew = Cargo?.Bay(CargoBayKind.Crew);
             if (crew == null) {
-                Messages.Message("Axle: the vehicle has no crew bay.", pawn, MessageTypeDefOf.RejectInput, historical: false);
+                Messages.Message("Axle: the vehicle has no crew bay.", pawn, MessageTypeDefOf.RejectInput,
+                    historical: false);
                 EndJobWith(JobCondition.Incompletable);
                 return;
             }
 
             var report = crew.TryAdd(pawn);
-            if (report.Accepted) {
-                return;
-            }
+            if (report.Accepted) return;
 
             // The seat can be taken while the pawn walks over, so say what actually went wrong.
-            Messages.Message("Axle: cannot board: " + report.Reason, pawn, MessageTypeDefOf.RejectInput, historical: false);
+            Messages.Message("Axle: cannot board: " + report.Reason, pawn, MessageTypeDefOf.RejectInput,
+                historical: false);
             EndJobWith(JobCondition.Incompletable);
         };
         yield return board;

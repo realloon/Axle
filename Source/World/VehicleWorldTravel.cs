@@ -1,8 +1,8 @@
-using Axle.Vehicles;
+using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
-using UnityEngine;
 using Verse;
+using Axle.Vehicles;
 
 namespace Axle.World;
 
@@ -12,14 +12,10 @@ namespace Axle.World;
 /// </summary>
 public static class VehicleWorldTravel {
     /// <summary>Sends the vehicle to a tile the player clicked, or says why it cannot go.</summary>
-    public static void OrderToTile(VehicleWorldObject vehicle, PlanetTile tile, VehicleArrivalAction? arrivalAction = null) {
-        if (!tile.Valid) {
-            return;
-        }
-
-        if (vehicle.follower.StartPath(tile, arrivalAction)) {
-            return;
-        }
+    public static void OrderToTile(VehicleWorldObject vehicle, PlanetTile tile,
+        VehicleArrivalAction? arrivalAction = null) {
+        if (!tile.Valid) return;
+        if (vehicle.follower.StartPath(tile, arrivalAction)) return;
 
         Messages.Message("Axle: the vehicle cannot drive there.", vehicle, MessageTypeDefOf.RejectInput,
             historical: false);
@@ -29,14 +25,14 @@ public static class VehicleWorldTravel {
     /// Sends a spawned vehicle onto the world map and straight after the tile the player picked, so
     /// departing is one order rather than two.
     /// </summary>
-    public static void Depart(Vehicle vehicle, PlanetTile destination) {
+    public static void Depart(Vehicle vehicle, PlanetTile destination, VehicleArrivalAction? arrivalAction = null) {
         var world = (VehicleWorldObject)WorldObjectMaker.MakeWorldObject(AxleWorldObjectDefOf.Axle_VehicleWorldObject);
         world.Tile = vehicle.Map.Tile;
         world.TakeVehicle(vehicle);
 
         // Only now is the object complete enough to be seen by anything else in the world.
         Find.WorldObjects.Add(world);
-        OrderToTile(world, destination);
+        OrderToTile(world, destination, arrivalAction);
     }
 
     /// <summary>
@@ -75,7 +71,7 @@ public static class VehicleWorldTravel {
     /// A cell near the map edge whose whole footprint fits, preferring one a road crosses the rim at. Used
     /// when the vehicle arrives on a map.
     /// </summary>
-    public static bool TryFindEdgeCell(Vehicle vehicle, Map map, out IntVec3 cell) =>
+    private static bool TryFindEdgeCell(Vehicle vehicle, Map map, out IntVec3 cell) =>
         TryFindEdgeCell(vehicle, map, mustTouchEdge: false, out cell);
 
     /// <summary>
@@ -95,9 +91,9 @@ public static class VehicleWorldTravel {
     public static bool IsNearMapEdge(Vehicle vehicle) {
         var map = vehicle.Map;
         var band = Mathf.Max(vehicle.def.size.x, vehicle.def.size.z);
-        var rect = GenAdj.OccupiedRect(vehicle);
+        var rect = vehicle.OccupiedRect();
         return rect.Min.x < band || rect.Min.z < band
-               || rect.Max.x >= map.Size.x - band || rect.Max.z >= map.Size.z - band;
+                                 || rect.Max.x >= map.Size.x - band || rect.Max.z >= map.Size.z - band;
     }
 
     private static bool TouchesMapEdge(CellRect rect, Map map) =>
@@ -105,12 +101,8 @@ public static class VehicleWorldTravel {
 
     private static bool TryFindEdgeCell(Vehicle vehicle, Map map, bool mustTouchEdge, out IntVec3 cell) {
         var band = Mathf.Max(vehicle.def.size.x, vehicle.def.size.z);
-        var candidates = new List<IntVec3>();
-        foreach (var c in EdgeBand(map, band)) {
-            if (Fits(vehicle, map, c, mustTouchEdge)) {
-                candidates.Add(c);
-            }
-        }
+        var candidates = EdgeBand(map, band)
+            .Where(c => Fits(vehicle, map, c, mustTouchEdge)).ToList();
 
         // Vanilla's edge-entry bias: usually arrive along a road. A road tile is a rim cell, and a footprint
         // can never be centred on the rim - half of it would be off the map - so the road picks the line to
@@ -120,10 +112,10 @@ public static class VehicleWorldTravel {
                 var step = InwardStep(map, road);
                 for (var i = 1; i <= band; i++) {
                     var c = road + step * i;
-                    if (Fits(vehicle, map, c, mustTouchEdge)) {
-                        cell = c;
-                        return true;
-                    }
+                    if (!Fits(vehicle, map, c, mustTouchEdge)) continue;
+
+                    cell = c;
+                    return true;
                 }
             }
         }
@@ -134,11 +126,9 @@ public static class VehicleWorldTravel {
     /// <summary>The unit step from a cell towards the middle of the map, along the dominant axis.</summary>
     private static IntVec3 InwardStep(Map map, IntVec3 cell) {
         var inward = map.Center - cell;
-        if (Mathf.Abs(inward.x) > Mathf.Abs(inward.z)) {
-            return new IntVec3(inward.x > 0 ? 1 : -1, 0, 0);
-        }
-
-        return new IntVec3(0, 0, inward.z > 0 ? 1 : -1);
+        return Mathf.Abs(inward.x) > Mathf.Abs(inward.z)
+            ? new IntVec3(inward.x > 0 ? 1 : -1, 0, 0)
+            : new IntVec3(0, 0, inward.z > 0 ? 1 : -1);
     }
 
     /// <summary>
@@ -159,15 +149,11 @@ public static class VehicleWorldTravel {
     /// <summary>The cardinal direction pointing from a cell towards the middle of the map.</summary>
     private static Rot4 InwardRot(Map map, IntVec3 cell) {
         var step = InwardStep(map, cell);
-        if (step.x > 0) {
-            return Rot4.East;
-        }
-
-        if (step.x < 0) {
-            return Rot4.West;
-        }
-
-        return step.z > 0 ? Rot4.North : Rot4.South;
+        return step.x switch {
+            > 0 => Rot4.East,
+            < 0 => Rot4.West,
+            _ => step.z > 0 ? Rot4.North : Rot4.South
+        };
     }
 
     private static IEnumerable<IntVec3> EdgeBand(Map map, int thickness) {

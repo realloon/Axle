@@ -1,7 +1,8 @@
-using JetBrains.Annotations;
+using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
+using Axle.Vehicles;
 
 namespace Axle.World;
 
@@ -9,24 +10,23 @@ namespace Axle.World;
 /// Drives into the map on the destination tile once the vehicle gets there - the vehicle's version of a
 /// caravan's "Enter colony", and the reason arriving at your own colony needs no second order.
 /// </summary>
-[UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Enter : VehicleArrivalAction {
     /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private MapParent mapParent = null!;
 
-    public VehicleArrivalAction_Enter() {
-    }
+    public VehicleArrivalAction_Enter() { }
 
     public VehicleArrivalAction_Enter(MapParent mapParent) {
         this.mapParent = mapParent;
     }
 
     /// <summary>Vanilla's wording for this action, so it reads the same as a caravan's.</summary>
-    public override string Label => "EnterMap".Translate(mapParent.Label);
+    protected override string Label => "EnterMap".Translate(mapParent.Label);
 
     public override string ReportString => "Driving into " + mapParent.Label;
 
-    public override FloatMenuAcceptanceReport StillValid(VehicleWorldObject vehicle, PlanetTile destinationTile) {
+    public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);
         if (!report.Accepted) {
             return report;
@@ -38,6 +38,8 @@ public class VehicleArrivalAction_Enter : VehicleArrivalAction {
 
         return CanEnter(mapParent);
     }
+
+    public override Texture2D Icon => EnterIcon;
 
     public override void Arrived(VehicleWorldObject vehicle) {
         VehicleWorldTravel.Enter(vehicle, mapParent.Map);
@@ -56,7 +58,8 @@ public class VehicleArrivalAction_Enter : VehicleArrivalAction {
 
         if (mapParent.EnterCooldownBlocksEntering()) {
             return FloatMenuAcceptanceReport.WithFailMessage(
-                "MessageEnterCooldownBlocksEntering".Translate(mapParent.EnterCooldownTicksLeft().ToStringTicksToPeriod()));
+                "MessageEnterCooldownBlocksEntering".Translate(mapParent.EnterCooldownTicksLeft()
+                    .ToStringTicksToPeriod()));
         }
 
         return true;

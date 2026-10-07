@@ -1,10 +1,9 @@
-using System.Collections.Generic;
-using Axle.Vehicles;
 using JetBrains.Annotations;
+using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
-using UnityEngine;
 using Verse;
+using Axle.Vehicles;
 
 namespace Axle.World;
 
@@ -56,12 +55,11 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
         contents.TryAdd(vehicle);
     }
 
-    /// <summary>Hands the vehicle back for spawning on a map.</summary>
-    public Vehicle ReleaseVehicle() {
-        var vehicle = Vehicle;
-        contents.Remove(vehicle);
-        return vehicle;
-    }
+    /// <summary>
+    /// Takes the vehicle out of this object's hold so it can be spawned on a map. The caller already has the
+    /// vehicle - it is what it is about to spawn - so there is nothing to hand back.
+    /// </summary>
+    public void ReleaseVehicle() => contents.Remove(Vehicle);
 
     public override void ExposeData() {
         base.ExposeData();
@@ -100,6 +98,14 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
     public override IEnumerable<Gizmo> GetGizmos() {
         foreach (var gizmo in base.GetGizmos()) {
             yield return gizmo;
+        }
+
+        // Standing on a world object, offer what can be done there - the same surface vanilla gives a caravan
+        // that has reached a settlement. Only actions with command art appear; the rest live in the menu.
+        if (Find.WorldObjects.MapParentAt(Tile) is { } mapParent) {
+            foreach (var action in VehicleArrivalAction.ActionsFor(mapParent).Where(action => action.Icon != null)) {
+                yield return action.CommandFor(this);
+            }
         }
 
         if (follower.Moving) {

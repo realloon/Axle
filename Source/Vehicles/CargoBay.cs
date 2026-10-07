@@ -1,8 +1,7 @@
-using System.Collections.Generic;
-using JetBrains.Annotations;
-using RimWorld;
 using UnityEngine;
+using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace Axle.Vehicles;
 
@@ -38,21 +37,12 @@ public class CargoBayProperties {
 /// slice belongs to a bay falls out of what it accepts, so bays must not overlap - see
 /// CompVehicleCargo's ConfigErrors.
 /// </summary>
-[UsedImplicitly]
-public class CargoBay {
+public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
     /// <summary>
     /// A gram of slack when comparing against capacity: a load that is exactly full must not be refused
     /// because summing float masses drifted a hair over the limit.
     /// </summary>
     private const float MassSlack = 0.001f;
-
-    private readonly CompVehicleCargo cargo;
-    private readonly CargoBayProperties props;
-
-    public CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
-        this.cargo = cargo;
-        this.props = props;
-    }
 
     public CargoBayProperties Props => props;
 
@@ -143,7 +133,7 @@ public class CargoBay {
     /// <summary>
     /// Takes ownership of <paramref name="thing"/>, or explains why it cannot. Deliberately does not
     /// pre-check whether something already owns it: a thing held inside another container cannot be
-    /// selected in the UI, so that state is unreachable from an order, and <see cref="ThingOwner.TryAdd"/>
+    /// selected in the UI, so that state is unreachable from an order, and <see cref="ThingOwner.TryAdd(Thing, bool)"/> 
     /// is the authority on it anyway.
     /// </summary>
     public AcceptanceReport TryAdd(Thing thing) {
@@ -161,6 +151,12 @@ public class CargoBay {
 
         if (!cargo.hold.TryAdd(thing)) {
             return thing.LabelShort + " is already inside another container.";
+        }
+
+        // Riders stay on the colonist bar, so vanilla asks them what they are doing; without a job of their
+        // own the think tree hands them IdleWhileDespawned, whose driver logs an error about exactly that.
+        if (thing is Pawn rider) {
+            rider.jobs.StartJob(JobMaker.MakeJob(AxleJobDefOf.Axle_RidingVehicle), JobCondition.InterruptForced);
         }
 
         return AcceptanceReport.WasAccepted;

@@ -1,10 +1,10 @@
-using Axle.World;
-using HarmonyLib;
 using JetBrains.Annotations;
+using HarmonyLib;
+using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
-using UnityEngine;
 using Verse;
+using Axle.World;
 
 namespace Axle.HarmonyPatches;
 
@@ -19,6 +19,7 @@ namespace Axle.HarmonyPatches;
 /// to offer yet.
 /// </remarks>
 [HarmonyPatch(typeof(WorldSelector), "HandleWorldClicks")]
+// ReSharper disable once InconsistentNaming
 public static class Patch_WorldSelector_HandleWorldClicks {
     [HarmonyPrefix]
     [UsedImplicitly]
@@ -51,7 +52,10 @@ public static class Patch_WorldSelector_HandleWorldClicks {
         // few frames against the world click target - is not needed, because the option that matters is
         // re-checked when the vehicle actually arrives.
         Find.WindowStack.Add(new FloatMenu(
-            VehicleArrivalAction.MenuOptionsFor(vehicle, mapParent).ToList(),
+            [
+                .. VehicleArrivalAction.MenuOptionsFor(vehicle.Vehicle, mapParent,
+                    action => VehicleWorldTravel.OrderToTile(vehicle, tile, action))
+            ],
             vehicle.LabelCap));
         return false;
     }

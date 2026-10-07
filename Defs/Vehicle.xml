@@ -59,7 +59,7 @@
         <baseMoveCost>13</baseMoveCost>
         <orientationBuckets>8</orientationBuckets>
         <!-- Half a walking caravan's 3300 ticks per world tile, so about twice its pace. Tune freely. -->
-        <worldTicksPerTile>1650</worldTicksPerTile>
+        <worldTicksPerTile>825</worldTicksPerTile>
       </li>
     </modExtensions>
   </ThingDef>

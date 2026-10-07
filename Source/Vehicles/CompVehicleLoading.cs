@@ -1,7 +1,6 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
-using RimWorld;
 using UnityEngine;
+using RimWorld;
 using Verse;
 using Verse.Sound;
 
@@ -17,7 +16,6 @@ namespace Axle.Vehicles;
 /// loaded anywhere else.
 /// </remarks>
 [StaticConstructorOnStartup]
-[UsedImplicitly]
 public class CompVehicleLoading : ThingComp {
     /// <summary>Vanilla's own "load" command icon, so the gizmo reads the same as a transporter's.</summary>
     private static readonly Texture2D LoadCommandTex = ContentFinder<Texture2D>.Get("UI/Commands/LoadTransporter");
@@ -33,15 +31,14 @@ public class CompVehicleLoading : ThingComp {
     /// Vanilla's own "eject the contents" icon. Deliberately not the cancel texture above, which vanilla
     /// reuses for unloading a transporter: a cancel glyph says "stop", not "take the goods out".
     /// </summary>
-    private static readonly Texture2D UnloadCommandTex = ContentFinder<Texture2D>.Get("UI/Icons/EjectContentFromAtomizer");
+    private static readonly Texture2D UnloadCommandTex =
+        ContentFinder<Texture2D>.Get("UI/Icons/EjectContentFromAtomizer");
 
     private CompVehicleCargo? Cargo => parent.GetComp<CompVehicleCargo>();
 
     public override IEnumerable<Gizmo> CompGetGizmosExtra() {
         var cargo = Cargo;
-        if (cargo == null || parent is not { Spawned: true }) {
-            yield break;
-        }
+        if (cargo == null || parent is not { Spawned: true }) yield break;
 
         yield return new Command_Action {
             defaultLabel = "Load cargo",
@@ -65,15 +62,14 @@ public class CompVehicleLoading : ThingComp {
         // Same offer vanilla's atomizer makes, and the same one-click effect: put the goods on the ground
         // beside the vehicle. Uses the bay's own ejection so it shares the crew's exit path.
         var cargoBay = cargo.Bay(CargoBayKind.Cargo);
-        if (cargoBay is { Count: > 0 }) {
-            var bay = cargoBay;
-            yield return new Command_Action {
-                defaultLabel = "Unload cargo",
-                defaultDesc = "Take everything out of the cargo bay.",
-                icon = UnloadCommandTex,
-                action = delegate { bay.EjectAll(); },
-            };
-        }
+        if (cargoBay is not { Count: > 0 }) yield break;
+
+        yield return new Command_Action {
+            defaultLabel = "Unload cargo",
+            defaultDesc = "Take everything out of the cargo bay.",
+            icon = UnloadCommandTex,
+            action = cargoBay.EjectAll,
+        };
     }
 
     private static string LoadDesc(CompVehicleCargo cargo) {
@@ -108,6 +104,7 @@ public class CompVehicleLoading : ThingComp {
 }
 
 [UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleLoading : CompProperties {
     public CompProperties_VehicleLoading() {
         compClass = typeof(CompVehicleLoading);

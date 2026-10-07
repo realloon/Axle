@@ -12,13 +12,7 @@ namespace Axle.Vehicles;
 /// would be advisory only and haulers could overshoot it.
 /// </summary>
 [UsedImplicitly]
-public class VehicleHold : ThingOwner<Thing> {
-    private readonly CompVehicleCargo cargo;
-
-    public VehicleHold(CompVehicleCargo cargo) : base(cargo) {
-        this.cargo = cargo;
-    }
-
+public class VehicleHold(CompVehicleCargo cargo) : ThingOwner<Thing>(cargo) {
     public override int GetCountCanAccept(Thing item, bool canMergeWithExistingStacks = true) {
         // Ask the base first: it is what rejects null, an empty stack and anything not held here, and it
         // must answer before the bays are consulted at all.

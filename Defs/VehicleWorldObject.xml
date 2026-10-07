@@ -5,19 +5,23 @@
     <label>vehicle</label>
     <description>A vehicle out on the world map, with its crew and cargo aboard.</description>
     <worldObjectClass>Axle.World.VehicleWorldObject</worldObjectClass>
-    <!-- A plain marker rather than the vehicle's own sprite, the way vanilla marks things on the world map.
-         This is vanilla's most neutral one (the route planner's waypoint marker); a 32px dot of our own is
-         the proper end state.
-         Dynamic drawing is what makes the marker move smoothly: the static world layer skips any object
-         that asks for it, and the dynamic drawer draws it every frame at DrawPos, which interpolates
-         between tiles. expandingIcon must stay off, because the dynamic drawer skips objects whose icon has
-         finished expanding. -->
-    <texture>World/WorldObjects/RoutePlannerWaypoint</texture>
+    <texture>World/WorldObjects/Expanding/Caravan</texture>
     <useDynamicDrawer>true</useDynamicDrawer>
+    <!-- The marker has to grow as the camera zooms, or it becomes impossible to find. That is what the
+         expanding icon is for, and it is why vanilla's caravan dot scales: while an object's icon has not
+         finished expanding the dynamic drawer draws this marker, and once it has, the expanding layer draws
+         the icon instead - at a size that follows the zoom. -->
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/Caravan</expandingIconTexture>
+    <expandMore>true</expandMore>
     <selectable>true</selectable>
     <!-- A vehicle is not a settlement: it never makes a map of its own, and it owns nothing on the world. -->
     <canHaveMap>false</canHaveMap>
     <canHaveFaction>false</canHaveFaction>
     <saved>true</saved>
+    <!-- The world map's inspect pane is a separate system from the local map's, so it needs its own tab. -->
+    <inspectorTabs>
+      <li>Axle.World.WITab_VehicleCargo</li>
+    </inspectorTabs>
   </WorldObjectDef>
 </Defs>

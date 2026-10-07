@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
 using RimWorld;
 using Verse;
@@ -12,6 +11,7 @@ namespace Axle.Vehicles;
 /// WorkGiver_HaulToGrowthVat or WorkGiver_ConstructDeliverResources - no lord machinery needed.
 /// </summary>
 [UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     /// <summary>
     /// Vehicles qualify for this group purely because their def carries an IThingHolder comp, so no
@@ -23,7 +23,7 @@ public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
 
     public override bool HasJobOnThing(Pawn pawn, Thing t, bool forced = false) {
         var cargo = t.TryGetComp<CompVehicleCargo>();
-        if (cargo == null || !cargo.AnythingLeftToLoad) {
+        if (cargo is not { AnythingLeftToLoad: true }) {
             return false;
         }
 
@@ -49,17 +49,7 @@ public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     /// next think forever - so work must never be offered for a load the hold cannot take. Deciding it here
     /// also keeps HasJobOnThing and JobOnThing answering the same thing.
     /// </remarks>
-    private static Thing? FindLoadable(Pawn pawn, CompVehicleCargo cargo) {
-        foreach (var thing in cargo.WantedThings) {
-            if (cargo.hold.GetCountCanAccept(thing) <= 0) {
-                continue;
-            }
-
-            if (pawn.CanReserveAndReach(thing, PathEndMode.ClosestTouch, Danger.Deadly, 1, 1)) {
-                return thing;
-            }
-        }
-
-        return null;
-    }
+    private static Thing? FindLoadable(Pawn pawn, CompVehicleCargo cargo) => cargo.WantedThings
+        .Where(thing => cargo.hold.GetCountCanAccept(thing) > 0)
+        .FirstOrDefault(thing => pawn.CanReserveAndReach(thing, PathEndMode.ClosestTouch, Danger.Deadly, 1, 1));
 }

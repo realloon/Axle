@@ -1,7 +1,6 @@
-using JetBrains.Annotations;
+using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
-using UnityEngine;
 using Verse;
 
 namespace Axle.World;
@@ -19,12 +18,9 @@ namespace Axle.World;
 /// when there is none, a vehicle in that state simply refuses to set off, because losing a loaded vehicle to
 /// a stray terrain change is not an acceptable failure.
 /// </remarks>
-[UsedImplicitly]
-public class VehicleWorldPathFollower : IExposable {
+public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
     /// <summary>How far ahead vanilla looks for a tile that has become impassable.</summary>
     private const int NodeLookahead = 20;
-
-    private readonly VehicleWorldObject owner;
 
     private bool moving;
 
@@ -47,13 +43,7 @@ public class VehicleWorldPathFollower : IExposable {
     private float nextTileCostLeft;
     private float nextTileCostTotal = 1f;
 
-    public VehicleWorldPathFollower(VehicleWorldObject owner) {
-        this.owner = owner;
-    }
-
     public bool Moving => moving;
-
-    public PlanetTile Destination => destTile;
 
     /// <summary>Tiles still to be crossed on the current path, for the inspect string.</summary>
     public int TilesToGo => curPath is { Found: true } ? curPath.NodesLeftCount : 0;
@@ -86,19 +76,17 @@ public class VehicleWorldPathFollower : IExposable {
     /// leg from where the vehicle is drawn right now to the first node.
     /// </summary>
     public void DrawPath() {
-        if (curPath is not { Found: true } || curPath.NodesLeftCount <= 0) {
-            return;
-        }
+        if (curPath is not { Found: true } || curPath.NodesLeftCount <= 0) return;
 
         // Vanilla's own line drawing needs nothing of the caravan it takes except its live position, so it
         // draws the chain for us; the one segment that does depend on that position is added below.
         curPath.DrawPath(null);
 
-        const float OffsetFromSurface = 0.08f;
+        const float offsetFromSurface = 0.08f;
         var from = owner.DrawPos;
-        from += from.normalized * OffsetFromSurface;
+        from += from.normalized * offsetFromSurface;
         var to = Find.WorldGrid.GetTileCenter(curPath.Peek(0));
-        to += to.normalized * OffsetFromSurface;
+        to += to.normalized * offsetFromSurface;
 
         if ((from - to).sqrMagnitude > 0.005f) {
             GenDraw.DrawWorldLineBetween(from, to);
@@ -115,8 +103,8 @@ public class VehicleWorldPathFollower : IExposable {
         Scribe_Deep.Look(ref arrivalAction, "arrivalAction");
         Scribe_Values.Look(ref nextTile, "nextTile");
         Scribe_Values.Look(ref previousTileForDrawingIfInDoubt, "previousTileForDrawingIfInDoubt");
-        Scribe_Values.Look(ref nextTileCostLeft, "nextTileCostLeft", 0f);
-        Scribe_Values.Look(ref nextTileCostTotal, "nextTileCostTotal", 0f);
+        Scribe_Values.Look(ref nextTileCostLeft, "nextTileCostLeft");
+        Scribe_Values.Look(ref nextTileCostTotal, "nextTileCostTotal");
 
         // The path itself is deliberately not saved. The leg being crossed is fully described by nextTile
         // and the cost left on it, so a load resumes mid-leg and only regenerates a path when the leg runs
@@ -168,7 +156,7 @@ public class VehicleWorldPathFollower : IExposable {
         return true;
     }
 
-    public void StopDead() {
+    private void StopDead() {
         arrivalAction = null;
         curPath?.ReleaseToPool();
         curPath = null;
@@ -185,6 +173,15 @@ public class VehicleWorldPathFollower : IExposable {
     /// </summary>
     public void PatherTickInterval(int delta) {
         if (paused) {
+            return;
+        }
+
+        // Vanilla's own guard: an arrival action that stops being possible on the way ends the journey with a
+        // word to the player, rather than being quietly dropped when the vehicle gets there.
+        if (moving && arrivalAction != null && !arrivalAction.StillValid(owner.Vehicle, destTile).Accepted) {
+            Messages.Message("Axle: " + owner.Label + " can no longer do that at its destination.", owner,
+                MessageTypeDefOf.NegativeEvent, historical: false);
+            StopDead();
             return;
         }
 
@@ -313,8 +310,14 @@ public class VehicleWorldPathFollower : IExposable {
         var action = arrivalAction;
         StopDead();
 
-        if (action != null && action.StillValid(owner, owner.Tile).Accepted) {
-            action.Arrived(owner);
+        if (action != null) {
+            if (action.StillValid(owner.Vehicle, owner.Tile).Accepted) {
+                action.Arrived(owner);
+                return;
+            }
+
+            Messages.Message("Axle: " + owner.Label + " has arrived, but cannot do that here after all.", owner,
+                MessageTypeDefOf.NegativeEvent, historical: false);
             return;
         }
 

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
 using RimWorld;
 using Verse;
@@ -57,12 +56,11 @@ public class CompVehicleBoarding : ThingComp {
         }
 
         // Copied out non-nullable so the closure below does not carry a maybe-null bay.
-        CargoBay bay = crew;
         yield return new Command_Action {
             defaultLabel = "Disembark crew",
             defaultDesc = "Order everyone in the crew bay to get out.",
             icon = TexCommand.ReleaseAnimals,
-            action = delegate { bay.EjectAll(); },
+            action = crew.EjectAll,
         };
     }
 
@@ -90,6 +88,7 @@ public class CompVehicleBoarding : ThingComp {
 }
 
 [UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleBoarding : CompProperties {
     public CompProperties_VehicleBoarding() {
         compClass = typeof(CompVehicleBoarding);

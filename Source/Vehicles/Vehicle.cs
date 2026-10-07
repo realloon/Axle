@@ -17,7 +17,7 @@ public class Vehicle : ThingWithComps {
     public VehiclePathFollower follower;
 
     /// <summary>Invisible blockers spawned on this vehicle's footprint while it is stopped.</summary>
-    public List<Thing> parkedBlockers = new();
+    public List<Thing> parkedBlockers = [];
 
     private const float RotSwitchHysteresis = 6f;
 
@@ -113,7 +113,7 @@ public class Vehicle : ThingWithComps {
             hotKey = KeyBindingDefOf.Misc1,
             // A vehicle on its way out of the map must not be re-parked: the trip owns its pathing.
             Disabled = this.GetComp<CompVehicleWorldTravel>()?.Departing == true,
-            disabledReason = "Axle: the vehicle is leaving for the world map.", 
+            disabledReason = "Axle: the vehicle is leaving for the world map.",
             action = delegate {
                 if (Spawned) {
                     Find.DesignatorManager.Select(new Designator_ParkVehicle(this));
@@ -129,7 +129,7 @@ public class Vehicle : ThingWithComps {
 
         if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
 
-        parkedBlockers ??= new List<Thing>();
+        parkedBlockers ??= [];
         props = def.GetModExtension<VehicleProperties>() ?? new VehicleProperties();
     }
 }

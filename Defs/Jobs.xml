@@ -5,4 +5,9 @@
     <driverClass>Axle.Vehicles.JobDriver_BoardVehicle</driverClass>
     <reportString>boarding a vehicle.</reportString>
   </JobDef>
+  <JobDef>
+    <defName>Axle_RidingVehicle</defName>
+    <driverClass>Axle.Vehicles.JobDriver_RidingVehicle</driverClass>
+    <reportString>riding in a vehicle.</reportString>
+  </JobDef>
 </Defs>
