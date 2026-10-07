@@ -50,23 +50,13 @@ public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     /// also keeps HasJobOnThing and JobOnThing answering the same thing.
     /// </remarks>
     private static Thing? FindLoadable(Pawn pawn, CompVehicleCargo cargo) {
-        foreach (var transferable in cargo.toLoad) {
-            if (transferable.CountToTransfer <= 0) {
+        foreach (var thing in cargo.WantedThings) {
+            if (cargo.hold.GetCountCanAccept(thing) <= 0) {
                 continue;
             }
 
-            foreach (var thing in transferable.things) {
-                if (thing is not { Spawned: true, Destroyed: false }) {
-                    continue;
-                }
-
-                if (cargo.hold.GetCountCanAccept(thing) <= 0) {
-                    continue;
-                }
-
-                if (pawn.CanReserveAndReach(thing, PathEndMode.ClosestTouch, Danger.Deadly, 1, 1)) {
-                    return thing;
-                }
+            if (pawn.CanReserveAndReach(thing, PathEndMode.ClosestTouch, Danger.Deadly, 1, 1)) {
+                return thing;
             }
         }
 

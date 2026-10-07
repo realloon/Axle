@@ -4,6 +4,7 @@ using JetBrains.Annotations;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.AI;
 using Verse.Sound;
 
 namespace Axle.Vehicles;
@@ -81,14 +82,19 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     /// </summary>
     public List<TransferableOneWay> toLoad = new();
 
+    /// <summary>Whether the player has already been told this order cannot progress, so they are told once.</summary>
+    private bool notifiedCantLoadMore;
+
     public CompVehicleCargo() {
         hold = new VehicleHold(this);
     }
 
     public CompProperties_VehicleCargo Props => (CompProperties_VehicleCargo)props;
 
-    /// <summary>The next thing a hauler should fetch, or null once the plan is fulfilled.</summary>
-    public Thing? FirstThingLeftToLoad {
+    /// <summary>
+    /// What the order still needs fetched, in plan order.
+    /// </summary>
+    public IEnumerable<Thing> WantedThings {
         get {
             foreach (var transferable in toLoad) {
                 if (transferable.CountToTransfer <= 0) {
@@ -96,17 +102,77 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
                 }
 
                 foreach (var thing in transferable.things) {
-                    if (thing is { Spawned: true, Destroyed: false } && !thing.IsForbidden(Faction.OfPlayer)) {
-                        return thing;
+                    if (CanLoad(thing)) {
+                        yield return thing;
                     }
                 }
             }
-
-            return null;
         }
     }
 
-    public bool AnythingLeftToLoad => FirstThingLeftToLoad != null;
+    public bool AnythingLeftToLoad => WantedThings.Any();
+
+    /// <summary>
+    /// Whether this belongs in a load order's candidate list: an item a bay would take. Forbidden items
+    /// count, because the player should be able to see what is lying there and understand why it cannot be
+    /// taken - the same way a transporter lists them.
+    /// </summary>
+    public bool AcceptsForLoad(Thing thing) {
+        return thing is { Spawned: true, Destroyed: false }
+               && thing is not Pawn
+               && Accepts(thing);
+    }
+
+    /// <summary>
+    /// Whether a hauler may actually bring this: a candidate that is not forbidden to the player.
+    /// </summary>
+    /// <remarks>
+    /// This is the load order's one admission rule, asked by all three parties that have to agree about what
+    /// the order covers: the dialog that writes it, the question whether anything is left to do, and the
+    /// work giver that fetches. They used to answer it separately, and the work giver - which did not check
+    /// forbidden at all - would send haulers after a stack they must not touch while the other two treated
+    /// the order as empty, which is how a job came to be handed out that could only fail.
+    /// </remarks>
+    public bool CanLoad(Thing thing) {
+        return AcceptsForLoad(thing) && !thing.IsForbidden(Faction.OfPlayer);
+    }
+
+    /// <summary>
+    /// Whether a load order is outstanding. Distinct from <see cref="AnythingLeftToLoad"/>: a plan can still
+    /// be outstanding when nothing in it is currently fetchable, and the player must be able to cancel that
+    /// too.
+    /// </summary>
+    public bool HasLoadOrder {
+        get {
+            foreach (var transferable in toLoad) {
+                if (transferable.CountToTransfer > 0) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Stops the load: forgets what is still wanted, and stands down anyone already sent for it. Whatever is
+    /// already aboard stays aboard - this cancels fetching, it does not unload.
+    /// </summary>
+    public void CancelLoad() {
+        toLoad.Clear();
+        notifiedCantLoadMore = false;
+
+        // Same way vanilla's contents tab stops haulers mid-trip.
+        var pawns = parent.Map.mapPawns.AllPawnsSpawned;
+        for (var i = 0; i < pawns.Count; i++) {
+            var pawn = pawns[i];
+            if (pawn.CurJobDef == JobDefOf.HaulToContainer
+                && pawn.jobs.curDriver is JobDriver_HaulToContainer driver
+                && driver.Container == parent) {
+                pawn.jobs.EndCurrentJob(JobCondition.InterruptForced);
+            }
+        }
+    }
 
     /// <summary>
     /// Kilograms the cargo bay could still take, counting only what is aboard. The Load dialog subtracts
@@ -164,6 +230,9 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
             return;
         }
 
+        // A freshly written order deserves its own chance to report that it cannot be fulfilled.
+        notifiedCantLoadMore = false;
+
         var existing = TransferableUtility.TransferableMatching(transferable.AnyThing, toLoad, TransferAsOneMode.PodsOrCaravanPacking);
         if (existing != null) {
             foreach (var thing in transferable.things) {
@@ -220,6 +289,8 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
             Props.pawnLoadedSound.PlayOneShot(new TargetInfo(parent.Position, parent.Map));
         }
 
+        // Progress was made, so a later stall deserves telling again.
+        notifiedCantLoadMore = false;
         SubtractFromToLoadList(item, item.stackCount);
     }
 
@@ -254,17 +325,48 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         // instead of holding on to it.
         Scribe_Deep.Look(ref hold, "hold", this);
         Scribe_Collections.Look(ref toLoad, "toLoad", LookMode.Deep);
+        Scribe_Values.Look(ref notifiedCantLoadMore, "notifiedCantLoadMore", defaultValue: false);
 
         if (Scribe.mode != LoadSaveMode.PostLoadInit) {
             return;
         }
 
+        // Not save compatibility: scribing a collection simply hands back no list at all when there was
+        // nothing in it. Same idiom as Vehicle.ExposeData uses for parkedBlockers.
         toLoad ??= new List<TransferableOneWay>();
-        toLoad.RemoveWhere(t => t == null || !t.HasAnyThing);
     }
 
     public override void CompTick() {
         hold.DoTick();
+
+        // Same cadence and shape as vanilla's transporter: every 60 ticks, when an order is outstanding but
+        // nothing in it can be fetched, say so once. This is the case where a player would otherwise just
+        // wonder why the count never reaches what they asked for.
+        if (!parent.IsHashIntervalTick(60) || !parent.Spawned
+            || notifiedCantLoadMore || !HasLoadOrder || AnythingLeftToLoad) {
+            return;
+        }
+
+        notifiedCantLoadMore = true;
+        Messages.Message("Axle: " + parent.LabelShort + " cannot finish loading: " + CannotLoadReason() + ".",
+            parent, MessageTypeDefOf.CautionInput);
+    }
+
+    /// <summary>Why the outstanding order cannot progress, in the words the player needs.</summary>
+    private string CannotLoadReason() {
+        foreach (var transferable in toLoad) {
+            if (transferable.CountToTransfer <= 0) {
+                continue;
+            }
+
+            foreach (var thing in transferable.things) {
+                if (!CanLoad(thing) && thing is { Spawned: true, Destroyed: false }) {
+                    return thing.LabelNoCount + " is forbidden";
+                }
+            }
+        }
+
+        return "what it still wants is no longer there, so the order needs reopening";
     }
 
     public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) {

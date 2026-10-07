@@ -42,15 +42,16 @@ public class Dialog_LoadVehicleCargo : Window {
     public override Vector2 InitialSize => new(800f, 600f);
 
     /// <summary>
-    /// Everything the cargo bay would take that a hauler could pick up: loose items and stockpiles,
-    /// including things on shelves, but never something already locked inside a container or reserved by
-    /// someone else.
+    /// Everything a bay would take: loose items and stockpiles, including things on shelves, but never
+    /// something already locked inside a container or reserved by someone else. Forbidden items are listed
+    /// too and then marked unselectable below, so a player looking at loot knows it is there and why it
+    /// cannot be taken.
     /// </summary>
     private void CalculateTransferables() {
         transferables = new List<TransferableOneWay>();
 
         foreach (var thing in CaravanFormingUtility.AllReachableColonyItems(map, allowEvenIfOutsideHomeArea: !map.IsPlayerHome)) {
-            if (thing is Pawn || !cargo.Accepts(thing)) {
+            if (!cargo.AcceptsForLoad(thing)) {
                 continue;
             }
 
@@ -63,14 +64,23 @@ public class Dialog_LoadVehicleCargo : Window {
             existing.things.Add(thing);
         }
 
-        // Show what is already planned rather than resetting the player's choices on every open.
+        // Interactive is per transferable, so a row is only shut off when nothing in it could be hauled at
+        // all - which is the case the player needs explained. A row mixing forbidden and available units
+        // stays selectable; the work giver skips the forbidden ones when it fetches.
+        foreach (var transferable in transferables) {
+            transferable.interactive = transferable.things.Any(cargo.CanLoad);
+        }
+
+        // Show what is already planned rather than resetting the player's choices on every open. A row that
+        // is not selectable carries no count either, so reopening and accepting prunes a plan entry that has
+        // become unloadable - the same rule that keeps the work giver from chasing it.
         foreach (var planned in cargo.toLoad) {
             if (planned.CountToTransfer <= 0 || planned.AnyThing == null) {
                 continue;
             }
 
             var shown = TransferableUtility.TransferableMatching(planned.AnyThing, transferables, TransferAsOneMode.PodsOrCaravanPacking);
-            if (shown != null) {
+            if (shown is { interactive: true }) {
                 shown.AdjustTo(planned.CountToTransfer);
             }
         }

@@ -13,6 +13,9 @@ namespace Axle.HarmonyPatches;
 /// and turn each quad by the heading. At a cardinal heading this is identical to vanilla.
 /// </summary>
 [HarmonyPatch(typeof(SelectionDrawer), nameof(SelectionDrawer.DrawSelectionBracketFor))]
+// The static Material has to be built on the main thread; without this the type's initializer can run
+// wherever it is first touched.
+[StaticConstructorOnStartup]
 // ReSharper disable once InconsistentNaming
 public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
     private static readonly Material BracketMat =
