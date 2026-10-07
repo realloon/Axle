@@ -7,14 +7,12 @@ using Verse.Steam;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// Building-style placement for parking a vehicle: move the mouse to choose the spot, press
-/// Q/E to rotate the footprint one orientation step (45 degrees), left-click to commit. The
-/// orientation is a motion bucket, matching the headings a stopped vehicle can actually keep.
+/// Building-style placement for parking a vehicle, rotated one orientation bucket (45 degrees) at a time - a
+/// bucket matches the headings a stopped vehicle can keep.
 /// </summary>
 // ReSharper disable once InconsistentNaming
 public class Designator_ParkVehicle : Designator {
-    // Own immediate-window id: this panel has the same purpose as vanilla's rotation controls
-    // (window 73095), so it must not be the same window or the two would fight over that slot.
+    // Own window id: vanilla's rotation controls use 73095, and sharing the slot would make the two fight.
     private const int RotationControlsWindowId = 73096;
 
     private readonly Vehicle vehicle;
@@ -32,10 +30,8 @@ public class Designator_ParkVehicle : Designator {
     private int Buckets => Mathf.Max(1, vehicle.props.orientationBuckets);
 
     /// <summary>
-    /// Draws the same two-arrow rotation panel vanilla shows for building placement, so the keys
-    /// are taught by the labelled buttons instead of by prose. It cannot call
-    /// <see cref="DesignatorUtility.GUIDoRotationControls"/> because that helper is Rot4-only
-    /// (90 degree steps), while a parking pose is one bucket (45 degrees).
+    /// Draws the two-arrow rotation panel vanilla shows for building placement. Not
+    /// DesignatorUtility.GUIDoRotationControls: that helper is Rot4-only (90 degree steps).
     /// </summary>
     public override void DoExtraGuiControls(float leftX, float bottomY) {
         var winRect = new Rect(leftX, bottomY - 90f, 200f, 90f);
@@ -118,8 +114,8 @@ public class Designator_ParkVehicle : Designator {
         var ok = CanDesignateCell(c).Accepted;
         var ghostCol = ok ? Designator_Place.CanPlaceColor : Designator_Place.CannotPlaceColor;
 
-        // Draw the vehicle's own sprite turned to the exact placement heading: the sprite is four-way,
-        // so pick the nearest cardinal and pass the leftover angle, the same way the vehicle draws.
+        // Draw the vehicle's own sprite at the exact placement heading: the sprite is four-way, so pick the
+        // nearest cardinal and pass the leftover angle.
         var angle = placingBucket * (360f / Buckets);
         var cardinal = new Rot4(Mathf.RoundToInt(Mathf.Repeat(angle, 360f) / 90f) % 4);
         var ghost = GhostUtility.GhostGraphicFor(vehicle.def.graphic, vehicle.def, ghostCol);

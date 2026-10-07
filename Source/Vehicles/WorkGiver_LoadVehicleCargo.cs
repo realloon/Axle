@@ -6,16 +6,15 @@ using Verse.AI;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// Sends haulers after whatever a vehicle's load plan still owes. Vanilla's own shape for this job: a
-/// scanner over an existing thing request that hands out JobDefOf.HaulToContainer, exactly like
-/// WorkGiver_HaulToGrowthVat or WorkGiver_ConstructDeliverResources - no lord machinery needed.
+/// Sends haulers after whatever a vehicle's load plan still owes, in vanilla's scanner shape: it hands out
+/// JobDefOf.HaulToContainer with no lord machinery, as WorkGiver_ConstructDeliverResources does.
 /// </summary>
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
 public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     /// <summary>
-    /// Vehicles qualify for this group purely because their def carries an IThingHolder comp, so no
-    /// registry or def list is needed and any future vehicle def is covered automatically.
+    /// Vehicles qualify for this group because their def carries an IThingHolder comp, so no registry or def
+    /// list is needed and any future vehicle def is covered.
     /// </summary>
     public override ThingRequest PotentialWorkThingRequest => ThingRequest.ForGroup(ThingRequestGroup.ThingHolder);
 
@@ -41,14 +40,10 @@ public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     }
 
     /// <summary>
-    /// The first thing in the plan this pawn could actually go and fetch.
+    /// The first thing in the plan this pawn could go and fetch. The capacity test is the same query
+    /// HaulToContainerJob sizes the job with: a job whose count comes out 0 dies on its first toil and would
+    /// be offered again forever.
     /// </summary>
-    /// <remarks>
-    /// The capacity test uses the very query HaulToContainerJob uses to size the job. That is the point:
-    /// a job whose count comes out 0 dies on its first toil, and the work giver would offer it again on the
-    /// next think forever - so work must never be offered for a load the hold cannot take. Deciding it here
-    /// also keeps HasJobOnThing and JobOnThing answering the same thing.
-    /// </remarks>
     private static Thing? FindLoadable(Pawn pawn, CompVehicleCargo cargo) => cargo.WantedThings
         .Where(thing => cargo.hold.GetCountCanAccept(thing) > 0)
         .FirstOrDefault(thing => pawn.CanReserveAndReach(thing, PathEndMode.ClosestTouch, Danger.Deadly, 1, 1));

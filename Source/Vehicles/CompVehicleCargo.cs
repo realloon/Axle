@@ -14,11 +14,9 @@ public class CompProperties_VehicleCargo : CompProperties {
     [UsedImplicitly]
     public readonly List<CargoBayProperties> bays = [];
 
-    /// <summary>Played when a person climbs in. Same two sounds vanilla's transporters use.</summary>
     [UsedImplicitly]
     public SoundDef? pawnLoadedSound;
 
-    /// <summary>Played when a person gets out.</summary>
     [UsedImplicitly]
     public SoundDef? pawnExitSound;
 
@@ -48,8 +46,7 @@ public class CompProperties_VehicleCargo : CompProperties {
                 yield return "vehicle cargo bay '" + bay.key + "' has no label";
             }
 
-            // Each bay is the slice of the hold its kind accepts, so two bays of one kind would both
-            // claim the same things.
+            // Each bay is the slice of the hold its kind accepts, so two of one kind would claim the same things.
             if (!kinds.Add(bay.kind)) {
                 yield return "vehicle cargo has more than one " + bay.kind + " bay";
             }
@@ -64,11 +61,9 @@ public class CompProperties_VehicleCargo : CompProperties {
 }
 
 /// <summary>
-/// Owns a vehicle's hold, with one <see cref="CargoBay"/> per bay the def declares to describe it. Being
-/// the holder itself is deliberate: it makes everything inside report a ThingComp as its parent holder,
-/// which is what vanilla's "select the container" gizmo keys off, so a rider can point back at its
-/// vehicle. Data only - who may climb in is CompVehicleBoarding, and the contents are drawn by
-/// ITab_VehicleCargo.
+/// Owns a vehicle's hold, with one <see cref="CargoBay"/> per bay the def declares. Being the holder itself
+/// is deliberate: contents then report a ThingComp as their parent holder, which vanilla's "select the
+/// container" gizmo keys off.
 /// </summary>
 [UsedImplicitly]
 public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thing> {
@@ -76,14 +71,9 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
     public List<CargoBay> bays = [];
 
-    /// <summary>
-    /// What the player asked for but that is not aboard yet, in vanilla's transferable form. It is the
-    /// contents tab's "to load" column, the Load dialog's starting counts, and what the hauling work giver
-    /// reads to know what to send pawns after.
-    /// </summary>
+    /// <summary>What the player asked for but is not aboard yet, in vanilla's transferable form.</summary>
     public List<TransferableOneWay> toLoad = [];
 
-    /// <summary>Whether the player has already been told this order cannot progress, so they are told once.</summary>
     private bool notifiedCantLoadMore;
 
     public CompVehicleCargo() {
@@ -92,9 +82,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
     private CompProperties_VehicleCargo Props => (CompProperties_VehicleCargo)props;
 
-    /// <summary>
-    /// What the order still needs fetched, in plan order.
-    /// </summary>
     public IEnumerable<Thing> WantedThings {
         get {
             foreach (var transferable in toLoad) {
@@ -114,30 +101,22 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     public bool AnythingLeftToLoad => WantedThings.Any();
 
     /// <summary>
-    /// Whether this belongs in a load order's candidate list: an item a bay would take. Forbidden items
-    /// count, because the player should be able to see what is lying there and understand why it cannot be
-    /// taken - the same way a transporter lists them.
+    /// Whether this belongs in a load order's candidate list. Forbidden items count, so the player can see
+    /// what is there and why it cannot be taken.
     /// </summary>
     public bool AcceptsForLoad(Thing thing) {
         return thing is { Spawned: true, Destroyed: false } and not Pawn && Accepts(thing);
     }
 
     /// <summary>
-    /// Whether a hauler may actually bring this: a candidate that is not forbidden to the player.
+    /// Whether a hauler may actually bring this. The dialog, "anything left to load" and the work giver all
+    /// ask this one rule, so they agree on what the order covers.
     /// </summary>
-    /// <remarks>
-    /// This is the load order's one admission rule, asked by all three parties that have to agree about what
-    /// the order covers: the dialog that writes it, the question whether anything is left to do, and the
-    /// work giver that fetches. They used to answer it separately, and the work giver - which did not check
-    /// forbidden at all - would send haulers after a stack they must not touch while the other two treated
-    /// the order as empty, which is how a job came to be handed out that could only fail.
-    /// </remarks>
     public bool CanLoad(Thing thing) => AcceptsForLoad(thing) && !thing.IsForbidden(Faction.OfPlayer);
 
     /// <summary>
-    /// Whether a load order is outstanding. Distinct from <see cref="AnythingLeftToLoad"/>: a plan can still
-    /// be outstanding when nothing in it is currently fetchable, and the player must be able to cancel that
-    /// too.
+    /// Whether a load order is outstanding. Distinct from <see cref="AnythingLeftToLoad"/>: a plan can be
+    /// outstanding while nothing in it is fetchable, and the player must be able to cancel that.
     /// </summary>
     public bool HasLoadOrder {
         get {
@@ -151,10 +130,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         }
     }
 
-    /// <summary>
-    /// Stops the load: forgets what is still wanted, and stands down anyone already sent for it. Whatever is
-    /// already aboard stays aboard - this cancels fetching, it does not unload.
-    /// </summary>
+    /// <summary>Cancels fetching, not unloading: whatever is already aboard stays aboard.</summary>
     public void CancelLoad() {
         toLoad.Clear();
         notifiedCantLoadMore = false;
@@ -170,11 +146,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         }
     }
 
-    /// <summary>
-    /// Kilograms the cargo bay could still take, counting only what is aboard. The Load dialog subtracts
-    /// its own pending selection from this, so the figure the player watches already accounts for what they
-    /// have just picked.
-    /// </summary>
+    /// <summary>Kilograms the cargo bay could still take, counting only what is aboard.</summary>
     public float FreeCargoMass {
         get {
             var bay = Bay(CargoBayKind.Cargo);
@@ -202,7 +174,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         return false;
     }
 
-    /// <summary>How many more of this the accepting bay's capacity allows. Zero when no bay takes it.</summary>
     public int AcceptableCount(Thing thing) {
         foreach (var bay in bays) {
             if (bay.Accepts(thing)) {
@@ -247,7 +218,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         added.AdjustTo(count);
     }
 
-    /// <summary>Records that <paramref name="count"/> of a wanted thing arrived.</summary>
     private void SubtractFromToLoadList(Thing thing, int count) {
         var existing = TransferableUtility.TransferableMatching(thing, toLoad, TransferAsOneMode.PodsOrCaravanPacking);
         if (existing is not { CountToTransfer: > 0 }) {
@@ -257,24 +227,18 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         existing.AdjustBy(-Mathf.Min(existing.CountToTransfer, count));
     }
 
-    /// <summary>
-    /// Takes things out of the hold the way vanilla's contents tab does. One implementation so every way
-    /// out - the tab's remove button and the disembark order - keeps ownership straight and plays the
-    /// same exit sound.
-    /// </summary>
+    /// <summary>One way out of the hold, so every caller keeps ownership straight and plays the same exit sound.</summary>
     public void Drop(Thing thing, int count) {
-        // Riders leave beside the vehicle, never in its own cells: while it is driving those cells are not
-        // blocked, so an unqualified Near drop would put a departing pawn under the hull. TryDrop leaves
-        // the thing in the hold - and re-merges a partial split - when nowhere outside the hull will take it.
+        // Riders leave beside the vehicle: while it is driving its cells are not blocked, so an unqualified
+        // Near drop would put a departing pawn under the hull. TryDrop then keeps it in the hold if nothing fits.
         var hull = parent.OccupiedRect();
         hold.TryDrop(thing, parent.Position, parent.Map, ThingPlaceMode.Near, count, out _, null,
             cell => !hull.Contains(cell));
     }
 
     /// <summary>
-    /// Called by the hold for every arrival, whichever path put it here - our boarding order or vanilla's
-    /// hauling toil. Keeping the plan in step has to hang off this rather than off CargoBay.TryAdd, or
-    /// hauled goods would never leave the "to load" list and a hauler would be sent after them forever.
+    /// Called by the hold for every arrival. Plan upkeep must hang off this, not off CargoBay.TryAdd, or
+    /// hauled goods would never leave the "to load" list and a hauler would chase them forever.
     /// </summary>
     public void Notify_ItemAdded(Thing item) {
         if (parent.Spawned && item is Pawn && Props.pawnLoadedSound != null) {
@@ -313,8 +277,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     }
 
     public override void PostExposeData() {
-        // Deep load replaces the instance, which is why the bays read it through this comp every time
-        // instead of holding on to it.
+        // Deep load replaces the instance, which is why the bays read the hold through this comp every time.
         Scribe_Deep.Look(ref hold, "hold", this);
         Scribe_Collections.Look(ref toLoad, "toLoad", LookMode.Deep);
         Scribe_Values.Look(ref notifiedCantLoadMore, "notifiedCantLoadMore", defaultValue: false);
@@ -323,22 +286,14 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
             return;
         }
 
-        // Scribing a collection hands back no list at all when there was nothing in it. Same idiom as
-        // Vehicle.ExposeData uses for parkedBlockers.
+        // Scribing a collection hands back no list at all when there was nothing in it.
         toLoad ??= [];
     }
 
-    /// <summary>
-    /// Gives every pawn in the hold the job that says it is riding.
-    /// </summary>
     /// <remarks>
-    /// A pawn held in a spawned container is still ticked - ThingOwner.DoTick ticks the contents, which is
-    /// what this comp calls - and a ticked pawn with no job of its own runs its think tree, where
-    /// JobGiver_IdleWhileDespawned hands it IdleWhileDespawned. Its report string is an error aimed exactly at
-    /// this case, because a rider stays on the colonist bar and so is asked what it is doing. Running after
-    /// hold.DoTick means that fallback never survives the tick that produced it, and this comp runs before
-    /// CompVehicleWorldTravel, so a rider always has the job before the vehicle can leave the map. A pawn in a
-    /// mental state is left alone: the mental state owns its job.
+    /// A held pawn is still ticked; with no job it runs its think tree and JobGiver_IdleWhileDespawned hands
+    /// it a job whose report string is an error. Running after hold.DoTick means that fallback never survives
+    /// the tick, and this comp runs before CompVehicleWorldTravel, so a rider is employed before departure.
     /// </remarks>
     private void EnsureRidersAreRiding() {
         for (var i = 0; i < hold.Count; i++) {
@@ -355,14 +310,12 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     public override void CompTick() {
         hold.DoTick();
 
-        // Riding is a property of being in the hold, so it is maintained here rather than by every place a
-        // pawn can end up in one - which also keeps the boarding job from having to interrupt and replace
-        // itself from inside its own toil.
+        // Riding is a property of being in the hold, so it is maintained here rather than at every entry
+        // point, which also keeps the boarding job from replacing itself inside its own toil.
         EnsureRidersAreRiding();
 
         // Same cadence and shape as vanilla's transporter: every 60 ticks, when an order is outstanding but
-        // nothing in it can be fetched, say so once. This is the case where a player would otherwise just
-        // wonder why the count never reaches what they asked for.
+        // nothing in it can be fetched, say so once.
         if (!parent.IsHashIntervalTick(60) || !parent.Spawned || notifiedCantLoadMore || !HasLoadOrder ||
             AnythingLeftToLoad) {
             return;
@@ -373,7 +326,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
             MessageTypeDefOf.CautionInput);
     }
 
-    /// <summary>Why the outstanding order cannot progress, in the words the player needs.</summary>
     private string CannotLoadReason() {
         foreach (var transferable in toLoad) {
             if (transferable.CountToTransfer <= 0) {
@@ -393,8 +345,8 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) {
         base.PostDeSpawn(map, mode);
 
-        // A vehicle that is replaced (held as a minified item, say) keeps its contents; anything else is
-        // gone, and riding pawns must not go with it.
+        // A vehicle that is replaced (minified, say) keeps its contents; anything else drops them rather
+        // than taking riders with it.
         if (mode == DestroyMode.WillReplace) return;
 
         hold.TryDropAll(parent.Position, map, ThingPlaceMode.Near);

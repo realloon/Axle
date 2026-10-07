@@ -6,15 +6,9 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// What a vehicle does when it reaches the tile it was sent to, mirroring vanilla's CaravanArrivalAction.
-/// </summary>
 /// <remarks>
-/// Vanilla's own arrival actions are all written against <see cref="Caravan"/>, so a vehicle cannot reuse
-/// them; this is the same shape for our vehicle instead: still-valid query, an action, and both surfaces
-/// vanilla gives a caravan - a menu entry for a trip aimed somewhere, and a command while standing there.
-/// The query is asked of the vehicle rather than of its world object, because the same menu is offered before
-/// departure, while the vehicle is still standing on a map.
+/// Not CaravanArrivalAction: vanilla's are all written against Caravan. StillValid takes the vehicle, not its
+/// world object, because the same menu is offered before departure, while the vehicle is still on a map.
 /// </remarks>
 [StaticConstructorOnStartup]
 public abstract class VehicleArrivalAction : IExposable {
@@ -34,7 +28,6 @@ public abstract class VehicleArrivalAction : IExposable {
     /// <summary>The command art, or null for an action vanilla has no command for.</summary>
     public virtual Texture2D? Icon => null;
 
-    /// <summary>Whether this is still worth doing at the tile reached, with the reason when it is not.</summary>
     public virtual FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) => true;
 
     public abstract void Arrived(VehicleWorldObject vehicle);
@@ -42,8 +35,8 @@ public abstract class VehicleArrivalAction : IExposable {
     public virtual void ExposeData() { }
 
     /// <summary>
-    /// The actions that suit a world object at all, in the order they are offered: a question about the kind
-    /// of place it is, not about whether the action can be done this instant.
+    /// The actions offered for a world object, in order: what kind of place it is, not whether the action can
+    /// be done this instant.
     /// </summary>
     public static IEnumerable<VehicleArrivalAction> ActionsFor(MapParent mapParent) {
         yield return new VehicleArrivalAction_Enter(mapParent);
@@ -58,24 +51,18 @@ public abstract class VehicleArrivalAction : IExposable {
             yield return new VehicleArrivalAction_Attack(settlement);
         }
 
-        // Trade and gifts are world-map actions in vanilla: offered for a settlement that has no map and is
-        // not the player's, either of which can then be refused for its own reasons - hostility for trade, the
-        // lack of a hostile faction for gifts, no stock, or nobody able to negotiate.
+        // Trade and gifts are world-map actions in vanilla: for a settlement with no map that is not the
+        // player's. Each can still be refused for its own reasons.
         if (!settlement.HasMap && settlement.Faction != Faction.OfPlayer && !settlement.Faction.def.permanentEnemy) {
             yield return new VehicleArrivalAction_Trade(settlement);
             yield return new VehicleArrivalAction_OfferGifts(settlement);
         }
     }
 
-    /// <summary>The menu entries for a trip aimed at a world object, mirroring vanilla's arrival menus.</summary>
     public static IEnumerable<FloatMenuOption> MenuOptionsFor(Vehicle vehicle, MapParent mapParent,
         Action<VehicleArrivalAction> chosen) =>
         ActionsFor(mapParent).Select(action => Option(vehicle, action, mapParent.Tile, chosen));
 
-    /// <summary>
-    /// The command for an action while the vehicle is standing on the place - the gizmo vanilla gives a caravan
-    /// that has reached a settlement.
-    /// </summary>
     public Command CommandFor(VehicleWorldObject vehicle) {
         var report = StillValid(vehicle.Vehicle, vehicle.Tile);
         var command = new Command_Action {

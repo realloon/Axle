@@ -5,16 +5,10 @@ using Verse.AI;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// Walks a pawn up to a vehicle and puts it in the crew bay, the same way vanilla's
-/// JobDriver_EnterTransporter does.
-/// </summary>
 /// <remarks>
-/// A vehicle - unlike a shuttle - can drive off mid-walk, and <see cref="Toils_Goto.GotoThing"/> still
-/// fits: it hands the pather a thing target once, arrival means CanReachImmediate(Touch) so a pawn can
-/// only ever climb in while it is actually touching, and Pawn_PathFollower re-tests NeedNewPath() on its
-/// own 30-tick interval, re-pathing only when the target has moved away from where the path was computed.
-/// That keeps chasing a moving vehicle bounded to the pather's own schedule, with no per-tick work here.
+/// A vehicle, unlike a shuttle, can drive off mid-walk. Toils_Goto.GotoThing still fits: arrival means
+/// CanReachImmediate(Touch), so a pawn only climbs in while touching, and Pawn_PathFollower re-tests
+/// NeedNewPath() on its own 30-tick interval, so chasing a moving vehicle costs no per-tick work here.
 /// </remarks>
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
@@ -32,8 +26,7 @@ public class JobDriver_BoardVehicle : JobDriver {
 
         var board = ToilMaker.MakeToil();
         board.initAction = delegate {
-            // Whether a vehicle has a crew bay is a property of its def, so it is asked once here rather
-            // than guarded on every tick of the walk.
+            // The crew bay is a property of the def, so it is asked once rather than on every tick of the walk.
             var crew = Cargo?.Bay(CargoBayKind.Crew);
             if (crew == null) {
                 Messages.Message("Axle_NoCrewBay".Translate(), pawn, MessageTypeDefOf.RejectInput,

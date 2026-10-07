@@ -8,34 +8,26 @@ using Axle.World;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// The vehicle's local-map face of world travel: choosing where to go, driving out to the map edge, and only
-/// then leaving the map.
-/// </summary>
 /// <remarks>
-/// Departure deliberately mirrors forming a caravan: the order names the world tile, the vehicle drives to
-/// the edge in front of the player, and it leaves the map once it is actually standing there. Everything
-/// past the edge - being ordered around the world, arriving at another faction's settlement - belongs to the
-/// world object.
+/// Departure mirrors forming a caravan: the order names the world tile, the vehicle drives to the edge in
+/// front of the player, and only leaves the map once it is standing there.
 /// </remarks>
 [StaticConstructorOnStartup]
 [UsedImplicitly]
 public class CompVehicleWorldTravel : ThingComp {
-    /// <summary>Vanilla's own icon for leaving a map and travelling the world.</summary>
+    /// <summary>Vanilla's icon for leaving a map and travelling the world.</summary>
     private static readonly Texture2D DepartTex = ContentFinder<Texture2D>.Get("UI/Commands/FormCaravan");
 
     private static readonly Texture2D CancelTex = ContentFinder<Texture2D>.Get("UI/Designators/Cancel");
 
     /// <summary>
-    /// The world tile being left for. Waiting here is the whole point: the vehicle only becomes a world
-    /// object once it has driven to the edge, so the waiting has to survive a save.
+    /// The world tile being left for. The waiting has to survive a save, because the vehicle only becomes a
+    /// world object once it has driven to the edge.
     /// </summary>
     private PlanetTile pendingDeparture = PlanetTile.Invalid;
 
-    /// <summary>The arrival action chosen along with the trip, run once the world object reaches the tile.</summary>
     private VehicleArrivalAction? pendingAction;
 
-    /// <summary>Whether a trip is under way, i.e. the vehicle is driving out to the map edge.</summary>
     public bool Departing => pendingDeparture.Valid;
 
     public override void PostExposeData() {
@@ -56,7 +48,6 @@ public class CompVehicleWorldTravel : ThingComp {
         VehicleWorldTravel.Depart(vehicle, destination, action);
     }
 
-    /// <summary>So a player whose vehicle cannot reach the edge can see that the order is still standing.</summary>
     public override string? CompInspectStringExtra() => pendingDeparture.Valid
         ? "Axle_LeavingForWorldMapInspect".Translate()
         : null;
@@ -78,7 +69,6 @@ public class CompVehicleWorldTravel : ThingComp {
             yield return new Command_Action {
                 defaultLabel = "Axle_CancelTrip".Translate(),
                 defaultDesc = "Axle_CancelTripDesc".Translate(),
-                // A cancel icon for a cancel, as in vanilla's own cancel commands.
                 icon = CancelTex,
                 action = delegate {
                     SoundDefOf.Designate_Cancel.PlayOneShotOnCamera();
@@ -90,8 +80,7 @@ public class CompVehicleWorldTravel : ThingComp {
 
     /// <summary>
     /// Drops the trip and settles the vehicle: ordering it to its own cell is the existing way to say "stop
-    /// here", and it leaves the parked layer to notice a stationary vehicle and block its footprint, exactly
-    /// as it does for any other stop.
+    /// here", which lets the parked layer notice it and block its footprint like any other stop.
     /// </summary>
     private void CancelTrip(Vehicle vehicle) {
         pendingDeparture = PlanetTile.Invalid;
@@ -99,9 +88,8 @@ public class CompVehicleWorldTravel : ThingComp {
     }
 
     /// <summary>
-    /// Vanilla's own launch shape (CompLaunchable.StartChoosingDestination): show the world, drop the
-    /// selection, and let the player point at the destination. Nothing is ordered until a tile has been
-    /// picked, so cancelling leaves the vehicle standing on its map.
+    /// Vanilla's launch shape (CompLaunchable.StartChoosingDestination): show the world, drop the selection,
+    /// let the player point at a tile. Nothing is ordered until one is picked.
     /// </summary>
     private void ChooseDestination(Vehicle vehicle) {
         var origin = vehicle.Tile;
@@ -125,9 +113,8 @@ public class CompVehicleWorldTravel : ThingComp {
             return false;
         }
 
-        // A world object offers its arrival actions, the same ones the world map's right-click offers - so a
-        // trip can be aimed at a settlement and told what to do there in one go, the way vanilla's shuttle
-        // does it. Empty ground is simply driven to.
+        // A world object offers the same arrival actions as the world map's right-click, so a trip can be
+        // aimed at a settlement and told what to do there in one go, as vanilla's shuttle does.
         if (Find.WorldObjects.MapParentAt(target.Tile) is not { } mapParent) {
             return SetOff(vehicle, target.Tile, null);
         }
@@ -141,7 +128,6 @@ public class CompVehicleWorldTravel : ThingComp {
         return true;
     }
 
-    /// <summary>Orders the drive out of the map, remembering what to do at the far end.</summary>
     private bool SetOff(Vehicle vehicle, PlanetTile destination, VehicleArrivalAction? action) {
         if (!VehicleWorldTravel.TryFindExitCell(vehicle, vehicle.Map, out var edgeCell)) {
             Messages.Message("Axle_NoWayOffMap".Translate(), MessageTypeDefOf.RejectInput,
@@ -159,7 +145,6 @@ public class CompVehicleWorldTravel : ThingComp {
     }
 }
 
-/// <summary>Marker only: everything this comp needs comes from the vehicle itself.</summary>
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleWorldTravel : CompProperties {

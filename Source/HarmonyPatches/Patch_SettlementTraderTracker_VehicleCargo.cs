@@ -10,15 +10,9 @@ using Axle.World;
 
 namespace Axle.HarmonyPatches;
 
-/// <summary>
-/// Lets a vehicle trade from its cargo bay where vanilla expects a caravan.
-/// </summary>
 /// <remarks>
-/// Both methods below begin with playerNegotiator.GetCaravan() and use it unguarded, so a negotiator riding in
-/// a vehicle would crash them. Supplying the cargo bay as the player's side is the whole change. Selling needs
-/// nothing more: the settlement's half of a sale only puts the goods into its own stock. Buying lands in the
-/// bay, and whatever will not fit goes to the negotiator, which is where vanilla puts a caravan's bought goods
-/// as well.
+/// Both patched methods begin with playerNegotiator.GetCaravan() and use it unguarded, so a negotiator
+/// riding in a vehicle would crash them. Supplying the cargo bay as the player's side is the whole change.
 /// </remarks>
 [HarmonyPatch(typeof(Settlement_TraderTracker))]
 public static class Patch_SettlementTraderTracker_VehicleCargo {
@@ -50,8 +44,8 @@ public static class Patch_SettlementTraderTracker_VehicleCargo {
         var thing = toGive.SplitOff(countToGive);
         thing.PreTraded(TradeAction.PlayerBuys, playerNegotiator, ___settlement);
 
-        // How much the bay can take is asked first, because a part of a stack going in is a different outcome
-        // from all of it, and the thing that went in cannot be told apart from the thing that did not.
+        // Ask how much the bay can take before splitting anything off: the part that went in cannot be told
+        // apart from the part that did not.
         var fits = Mathf.Min(thing.stackCount, vehicle.Cargo.hold.GetCountCanAccept(thing));
         var all = fits == thing.stackCount;
         if (fits > 0) {

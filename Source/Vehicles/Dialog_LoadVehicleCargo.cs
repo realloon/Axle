@@ -7,15 +7,13 @@ using Verse;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// Picks what a vehicle's cargo bay should hold. Modelled on vanilla's Dialog_LoadTransporters: the same
-/// TransferableOneWayWidget, so counts, mass and the "space left" column behave the way a player already
-/// expects from a transporter, minus the pawns - people walk in under their own orders.
+/// Picks what a vehicle's cargo bay should hold, using vanilla Dialog_LoadTransporters' widget, minus the
+/// pawns - people walk in under their own orders.
 /// </summary>
 /// <remarks>
-/// The numbers mean "how much to have aboard", not "how much to fetch", which is why goods already in the
-/// bay are listed alongside the ones on the ground: raising a row brings more over, lowering it takes the
-/// difference back out. That is also why there is no Clear button - clearing a row would mean "unload all of
-/// this", which is exactly what the Cancel load command is for, and having both would be ambiguous.
+/// The numbers mean "how much to have aboard", not "how much to fetch", so goods already in the bay are
+/// listed alongside those on the ground. That is also why there is no Clear button: clearing would mean
+/// unloading, which is what Cancel load is for.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public class Dialog_LoadVehicleCargo : Window {
@@ -46,10 +44,8 @@ public class Dialog_LoadVehicleCargo : Window {
     public override Vector2 InitialSize => new(800f, 600f);
 
     /// <summary>
-    /// Every row the player could want: what a bay would take from the map - loose items and stockpiles,
-    /// including shelves, but never something locked inside another container or reserved by someone else -
-    /// plus what is already in the bay, so a loaded row can be brought back down again. Forbidden items are
-    /// listed too and then marked unselectable, so a player looking at loot sees it and why it cannot be taken.
+    /// Every row the player could want: what a bay would take from the map, plus what is already in the bay,
+    /// so a loaded row can be brought back down. Forbidden items are listed but marked unselectable.
     /// </summary>
     private void CalculateTransferables() {
         transferables = [];
@@ -68,14 +64,13 @@ public class Dialog_LoadVehicleCargo : Window {
             }
         }
 
-        // Interactive is per transferable, so a row is shut off only when nothing in it could move at all:
-        // nothing aboard to take out, and nothing on the ground this vehicle may haul.
+        // Interactive is per transferable: a row is shut off only when nothing in it could move at all.
         foreach (var transferable in transferables) {
             transferable.interactive = transferable.things.Any(thing =>
                 thing.Spawned ? cargo.CanLoad(thing) : cargo.Accepts(thing));
         }
 
-        // Open on what is wanted rather than resetting the player's choices: the target for a row is what is
+        // Open on what the order wants rather than resetting the player's choices: a row's target is what is
         // already aboard plus what the existing order still owes it.
         foreach (var planned in cargo.toLoad) {
             if (planned.CountToTransfer <= 0 || planned.AnyThing == null) {
@@ -109,7 +104,6 @@ public class Dialog_LoadVehicleCargo : Window {
             : bay.Contents.Where(thing => thing.def == transferable.ThingDef).Sum(thing => thing.stackCount);
     }
 
-    /// <summary>The mass the dialog would add to the bay, which is the part the available-mass column cares about.</summary>
     private float AddedMass() {
         var mass = 0f;
         foreach (var transferable in transferables) {
@@ -146,10 +140,6 @@ public class Dialog_LoadVehicleCargo : Window {
         }
     }
 
-    /// <summary>
-    /// Makes the bay match the dialog: rows above what is aboard become hauling orders, rows below it are
-    /// partly put back on the ground.
-    /// </summary>
     private void Apply() {
         cargo.toLoad.Clear();
 

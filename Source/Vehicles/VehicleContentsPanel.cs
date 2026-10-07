@@ -8,18 +8,11 @@ using Verse;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// What is aboard a vehicle, drawn the same way wherever the vehicle is selected - on a map or out on the
-/// world map.
-/// </summary>
+/// <summary>What is aboard a vehicle, drawn the same way on a map and on the world map.</summary>
 /// <remarks>
-/// Each hold gets its own section, in its own unit: heads for the crew bay, kilograms for the cargo bay. The
-/// rows are vanilla's contents rows - icon, label, item card, highlight on hover, click to select - because a
-/// player already knows them from every container in the game.
-/// The one difference between the two places a vehicle can be selected is that goods cannot be put down on the
-/// world map, so the abandon buttons are drawn only when asked for. Vanilla's own ITab_ContentsBase cannot be
-/// reused for the other half: a world selection is a WorldObject and not a Thing, so there is nothing for it to
-/// be a tab of. Drawing both here is what keeps the two panels from drifting apart.
+/// Not ITab_ContentsBase: a world selection is a WorldObject, not a Thing, so there is nothing for it to be a
+/// tab of. The rows are vanilla's contents rows, so a player already knows them; abandon buttons appear only
+/// when asked for, because goods cannot be put down on the world map.
 /// </remarks>
 [UsedImplicitly]
 public static class VehicleContentsPanel {
@@ -33,10 +26,7 @@ public static class VehicleContentsPanel {
 
     private static readonly Color HighlightColor = ITab_Pawn_Gear.HighlightColor;
 
-    /// <summary>
-    /// Draws the panel into <paramref name="size"/>; <paramref name="allowRemove"/> is what the local map
-    /// passes and the world map does not.
-    /// </summary>
+    /// <summary>Draws the panel; <paramref name="allowRemove"/> is true only on the local map.</summary>
     public static void Draw(Vector2 size, CompVehicleCargo cargo, bool allowRemove, ref Vector2 scrollPosition,
         ref float lastDrawnHeight) {
         var outRect = new Rect(Vector2.zero, size).ContractedBy(10f);
@@ -74,8 +64,7 @@ public static class VehicleContentsPanel {
         var buttonY = rect.y + (rect.height - RowButtonSize) / 2f;
 
         if (drop != null) {
-            // Vanilla's two buttons: the count one only makes sense for a stack, and both mean the same thing -
-            // take this much back out.
+            // Vanilla's two buttons: the count one only for a stack, and both take this much back out.
             if (thing.stackCount != 1 && Widgets.ButtonImage(
                     new Rect(rect.x + rect.width - RowButtonSize, buttonY, RowButtonSize, RowButtonSize),
                     CaravanThingsTabUtility.AbandonSpecificCountButtonTex)) {

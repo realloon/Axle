@@ -5,35 +5,25 @@ using Verse;
 
 namespace Axle.World;
 
-/// <summary>
-/// Drives a vehicle from tile to tile on the world map.
-/// </summary>
 /// <remarks>
-/// Vanilla's only world-scale mover is Caravan_PathFollower, and it holds a private Caravan, so it cannot be
-/// reused by a world object that is not a caravan. This mirrors its essential loop - the same state, the
-/// same cost arithmetic, the same twenty-node staleness check - and drops everything that exists only
-/// because its owner has pawns: rest, mental breaks, immobilisation by mass, the night-rest final push and
-/// arrival actions. Time is paid in the same units as a caravan's, so a vehicle's pace is comparable to one.
-/// One deliberate divergence: where vanilla teleports its owner to the nearest walkable tile and destroys it
-/// when there is none, a vehicle in that state simply refuses to set off, because losing a loaded vehicle to
-/// a stray terrain change is not an acceptable failure.
+/// Not Caravan_PathFollower: it holds a private Caravan, so it cannot drive a non-caravan world object.
+/// Unlike vanilla, which teleports a stuck caravan to the nearest walkable tile and destroys it, a vehicle
+/// simply refuses to set off - losing a loaded vehicle to a stray terrain change is not acceptable.
 /// </remarks>
 public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
-    /// <summary>How far ahead vanilla looks for a tile that has become impassable.</summary>
+    /// <summary>How far ahead vanilla looks for a newly impassable tile.</summary>
     private const int NodeLookahead = 20;
 
     private bool moving;
 
     /// <summary>
-    /// Holding position. Deliberately not the same as stopping: the leg being crossed and the cost paid on
-    /// it stay exactly as they were, so a halted vehicle keeps being drawn where it is instead of snapping
-    /// back to the tile it set off from.
+    /// Holding position, not stopping: the leg being crossed and the cost paid on it are left alone, so the
+    /// vehicle keeps being drawn where it is.
     /// </summary>
     public bool paused;
 
     private PlanetTile destTile;
 
-    /// <summary>What to do on arrival, if the order named something - vanilla keeps one of these too.</summary>
     private VehicleArrivalAction? arrivalAction;
 
     private WorldPath? curPath;
@@ -45,16 +35,13 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
 
     public bool Moving => moving;
 
-    /// <summary>Tiles still to be crossed on the current path, for the inspect string.</summary>
     public int TilesToGo => curPath is { Found: true } ? curPath.NodesLeftCount : 0;
 
-    /// <summary>What the order will do on arrival, for the inspect string.</summary>
     public string? ArrivalReport => arrivalAction?.ReportString;
 
     /// <summary>
-    /// Where the vehicle has to be drawn, part way through a leg. This is vanilla's own caravan formula:
-    /// interpolate between the tile being left and the tile being entered by how much of the leg's cost has
-    /// been paid. Without it the icon would jump a whole tile at a time, which reads as "not moving".
+    /// Where the vehicle is drawn part way through a leg: vanilla's caravan formula, interpolating by the
+    /// fraction of the leg's cost already paid.
     /// </summary>
     public Vector3 TweenedPos {
         get {
@@ -71,15 +58,11 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         }
     }
 
-    /// <summary>
-    /// Draws the planned route the way vanilla draws a caravan's: the nodes as a chain of lines, plus the
-    /// leg from where the vehicle is drawn right now to the first node.
-    /// </summary>
     public void DrawPath() {
         if (curPath is not { Found: true } || curPath.NodesLeftCount <= 0) return;
 
-        // Vanilla's own line drawing needs nothing of the caravan it takes except its live position, so it
-        // draws the chain for us; the one segment that does depend on that position is added below.
+        // Vanilla's chain drawing uses the caravan only for its live position; null is fine here, because the
+        // one segment that does depend on that position is added below.
         curPath.DrawPath(null);
 
         const float offsetFromSurface = 0.08f;
@@ -93,7 +76,7 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         }
     }
 
-    /// <summary>Ticks to cross one tile, in vanilla's caravan unit: the vehicle's own number.</summary>
+    /// <summary>Ticks to cross one tile: vanilla's caravan unit.</summary>
     private int TicksPerTile => owner.Vehicle.props.worldTicksPerTile;
 
     public void ExposeData() {
@@ -106,15 +89,13 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         Scribe_Values.Look(ref nextTileCostLeft, "nextTileCostLeft");
         Scribe_Values.Look(ref nextTileCostTotal, "nextTileCostTotal");
 
-        // The path itself is deliberately not saved. The leg being crossed is fully described by nextTile
-        // and the cost left on it, so a load resumes mid-leg and only regenerates a path when the leg runs
-        // out - which is also why there is no repath-on-load hook like vanilla's.
+        // The path itself is deliberately not saved: nextTile and the cost left on it fully describe the leg,
+        // so a load resumes mid-leg and only regenerates a path when the leg runs out.
         if (Scribe.mode == LoadSaveMode.PostLoadInit) {
             curPath = null;
         }
     }
 
-    /// <summary>Sets off for a tile, replacing any journey already under way.</summary>
     public bool StartPath(PlanetTile dest, VehicleArrivalAction? action = null) {
         paused = false;
 
@@ -167,17 +148,16 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
     }
 
     /// <summary>
-    /// Vanilla's tick shape: pay down the current leg, or advance a tile - never both in one tick. The
-    /// world ticker calls this with a delta of 15 while the world view is not selected, so the delta has to
-    /// be multiplied in or a journey runs fifteen times too slow.
+    /// Vanilla's tick shape: pay down the current leg or advance a tile, never both in one tick. The world
+    /// ticker passes delta 15 while the world view is not selected, so it has to be multiplied in.
     /// </summary>
     public void PatherTickInterval(int delta) {
         if (paused) {
             return;
         }
 
-        // Vanilla's own guard: an arrival action that stops being possible on the way ends the journey with a
-        // word to the player, rather than being quietly dropped when the vehicle gets there.
+        // Vanilla's guard: an arrival action that stops being possible ends the journey with a word to the
+        // player, rather than being quietly dropped on arrival.
         if (moving && arrivalAction != null && !arrivalAction.StillValid(owner.Vehicle, destTile).Accepted) {
             Messages.Message("Axle_ActionNoLongerValid".Translate(owner.Label), owner,
                 MessageTypeDefOf.NegativeEvent, historical: false);
@@ -227,16 +207,14 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
     }
 
     private WorldPath GenerateNewPath() {
-        // Path from the tile being entered rather than the one being stood on, so a replan mid-leg does not
-        // send the vehicle back a tile first. A null caravan is allowed: it only changes the cost scale the
-        // pathfinder uses internally, and the tile sequence of the best route is the same either way.
+        // Path from the tile being entered, not the one being stood on, so a replan mid-leg does not send the
+        // vehicle back a tile first. A null caravan only changes the cost scale, not the route.
         var from = moving && nextTile.Valid && IsNextTilePassable() ? nextTile : owner.Tile;
         var path = from.Layer.Pather.FindPath(from, destTile, null);
 
         if (path.Found && from != owner.Tile) {
             if (path.NodesLeftCount >= 2 && path.Peek(1) == owner.Tile) {
-                // The new route goes back the way we came, so mirror the progress already made on this leg
-                // instead of restarting it.
+                // The new route goes back the way we came: mirror the progress already made on this leg.
                 path.ConsumeNextNode();
                 if (moving) {
                     previousTileForDrawingIfInDoubt = nextTile;
@@ -287,7 +265,7 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         nextTileCostTotal = nextTileCostLeft = CostToMove(owner.Tile, nextTile);
     }
 
-    /// <summary>The terrain, road and season arithmetic is vanilla's own, and needs no caravan to run.</summary>
+    /// <summary>Vanilla's terrain, road and season arithmetic, which needs no caravan.</summary>
     private int CostToMove(PlanetTile start, PlanetTile end) =>
         Caravan_PathFollower.CostToMove(TicksPerTile, start, end);
 
@@ -302,10 +280,8 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         return pay < minimum ? minimum : pay;
     }
 
-    /// <summary>
-    /// Vanilla's shape: take the action aside, stop, then run it if it is still worth doing at the tile
-    /// actually reached. Otherwise the arrival is simply announced.
-    /// </summary>
+    /// <summary>Vanilla's shape: take the action aside before stopping, then run it if it is still valid at
+    /// the tile actually reached.</summary>
     private void PatherArrived() {
         var action = arrivalAction;
         StopDead();

@@ -7,35 +7,30 @@ using Axle.Pathing;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// A player-driven land vehicle. This is deliberately a thin <see cref="ThingWithComps"/>:
-/// it owns only a continuous pose (via <see cref="VehiclePathFollower"/>) and rendering, and
-/// delegates routing to <see cref="VehiclePathingManager"/>. No Pawn/Building semantics.
+/// A player-driven land vehicle: a thin <see cref="ThingWithComps"/> owning a continuous pose and rendering,
+/// with routing delegated to <see cref="VehiclePathingManager"/>. No Pawn or Building semantics.
 /// </summary>
 [UsedImplicitly]
 public class Vehicle : ThingWithComps, IRenameable {
     public VehicleProperties props = new();
     public VehiclePathFollower follower;
 
-    /// <summary>The player's own name for this vehicle, absent until they give it one.</summary>
+    /// <summary>The player's name for this vehicle, absent until they give it one.</summary>
     private string? vehicleName;
 
-    /// <summary>
-    /// Same shape as vanilla's shuttle: a vehicle may be named, and every display asks this, so the name
-    /// follows it onto the world map and back.
-    /// </summary>
+    /// <summary>Named as vanilla's shuttle is, so the name follows the vehicle onto the world map and back.</summary>
     public string RenamableLabel {
         get => vehicleName ?? BaseLabel;
         set => vehicleName = value;
     }
 
-    /// <summary>What it is called before anyone names it, as the shuttle reports its def label.</summary>
     public string BaseLabel => def.LabelCap;
 
     public string InspectLabel => RenamableLabel;
 
     public override string Label => RenamableLabel;
 
-    /// <summary>Invisible blockers spawned on this vehicle's footprint while it is stopped.</summary>
+    /// <summary>Invisible blockers over this vehicle's footprint while it is stopped.</summary>
     public List<Thing> parkedBlockers = [];
 
     private const float RotSwitchHysteresis = 6f;
@@ -70,9 +65,8 @@ public class Vehicle : ThingWithComps, IRenameable {
             follower.Init();
         }
 
-        // A vehicle belongs to the player, the way a shuttle does. Not Thing.SetFaction: that refuses unless
-        // def.CanHaveFaction, which is true only for Pawns and Buildings, and a vehicle is neither. factionInt
-        // is what Thing.Faction reads and what Thing.ExposeData saves.
+        // Not Thing.SetFaction: that refuses unless def.CanHaveFaction, true only for Pawns and Buildings.
+        // factionInt is what Thing.Faction reads and what Thing.ExposeData saves.
         factionInt = Faction.OfPlayer;
 
         var manager = map.GetComponent<VehiclePathingManager>();
@@ -92,19 +86,22 @@ public class Vehicle : ThingWithComps, IRenameable {
     }
 
     public override void DynamicDrawPhaseAt(DrawPhase phase, Vector3 drawLoc, bool flip = false) {
+        // The dynamic drawer only ever asks for the draw phase, so a realtime thing draws its own shadow here.
         if (phase != DrawPhase.Draw) return;
 
-        // Pass the leftover angle so the body keeps turning between the four sprites.
         var heading = follower.Heading;
         var rot = Rotation;
+
+        // The body's own footprint, not the sprite's square canvas, so the shadow is as long as the vehicle is.
+        VehicleShadow.Draw(drawLoc, heading, def.size);
+
+        // Pass the leftover angle so the body keeps turning between the four sprites.
         Graphic.Draw(drawLoc, rot, this, heading - rot.AsAngle);
     }
 
     /// <summary>
-    /// Snaps <see cref="Thing.Rotation"/> to the nearest cardinal for the current heading, with
-    /// a small dead-band so jitter near the 45 degree boundaries cannot flicker the sprite.
-    /// Setting Rotation re-registers the multi-cell footprint (3x5 N/S, 5x3 E/W) in the grids,
-    /// so the occupied rect always matches the direction the vehicle is actually facing.
+    /// Snaps <see cref="Thing.Rotation"/> to the nearest cardinal, with a dead-band against sprite flicker at
+    /// the 45 degree boundaries. Setting Rotation is also what re-registers the 3x5 or 5x3 footprint.
     /// </summary>
     private void UpdateRotation() {
         var heading = follower.Heading;
@@ -126,8 +123,7 @@ public class Vehicle : ThingWithComps, IRenameable {
     }
 
     public override IEnumerable<Gizmo> GetGizmos() {
-        // First, before everything the comps contribute: a vehicle is parked far more often than anything else
-        // is done with it, and a command that moves around is a command the player has to hunt for.
+        // First, before everything the comps contribute: parking is what a vehicle is asked to do most.
         yield return new Command_Action {
             defaultLabel = "Axle_Park".Translate(),
             defaultDesc = "Axle_ParkDesc".Translate(),

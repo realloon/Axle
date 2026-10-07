@@ -6,13 +6,9 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// What is aboard a vehicle while it is out on the world map: the bays, who is riding, and the goods.
-/// </summary>
 /// <remarks>
-/// A WITab rather than the local map's ITab_VehicleCargo, because a world selection is a WorldObject and not a
-/// Thing - the two inspect panes are separate systems. Read-only on purpose: unloading is a local map command,
-/// and there is nowhere on the world map for goods to be put down.
+/// A WITab, not the local map's ITab_VehicleCargo: a world selection is a WorldObject, not a Thing, so the
+/// two inspect panes are separate systems. Read-only, because there is nowhere on the world map to put goods.
 /// </remarks>
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
@@ -24,7 +20,6 @@ public class WITab_VehicleCargo : WITab {
         labelKey = "Axle_ContentsTab";
     }
 
-    /// <summary>The selected world object. This tab is only registered for a vehicle's own def.</summary>
     private VehicleWorldObject Vehicle => (VehicleWorldObject)SelObject;
 
     protected override void UpdateSize() {
@@ -32,10 +27,7 @@ public class WITab_VehicleCargo : WITab {
         size = new Vector2(460f, Mathf.Min(420f, PaneTopY - 30f));
     }
 
-    /// <summary>
-    /// The same panel as the local map shows, except that nothing can be taken out here: there is nowhere on
-    /// the world map for goods to be put down, so the rows carry no abandon buttons.
-    /// </summary>
+    /// <summary>Same panel as the local map, but with nothing removable: there is nowhere to put goods down.</summary>
     protected override void FillTab() =>
         VehicleContentsPanel.Draw(size, Vehicle.Cargo, allowRemove: false, ref scrollPosition, ref lastDrawnHeight);
 }

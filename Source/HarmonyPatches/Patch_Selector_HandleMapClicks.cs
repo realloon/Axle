@@ -21,11 +21,9 @@ public static class Patch_Selector_HandleMapClicks {
     [HarmonyPrefix]
     [UsedImplicitly]
     public static bool Prefix() {
-        if (Event.current.type != EventType.MouseDown || Event.current.button != 1) {
-            return true;
-        }
-
-        if (Find.Selector.SelectedPawns.Count > 0) {
+        if (Event.current.type != EventType.MouseDown ||
+            Event.current.button != 1 ||
+            Find.Selector.SelectedPawns.Count > 0) {
             return true;
         }
 
@@ -33,9 +31,7 @@ public static class Patch_Selector_HandleMapClicks {
         var refused = false;
         List<object> selected = Find.Selector.SelectedObjects;
         for (var i = 0; i < selected.Count; i++) {
-            if (selected[i] is not Vehicle vehicle) {
-                continue;
-            }
+            if (selected[i] is not Vehicle vehicle) continue;
 
             // A vehicle on its way out of the map ignores move orders. Say so rather than swallowing the
             // click, the same way the follower reports a destination it cannot path to.
