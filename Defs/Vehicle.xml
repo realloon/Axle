@@ -37,6 +37,7 @@
       </li>
       <li Class="Axle.Vehicles.CompProperties_VehicleBoarding" />
       <li Class="Axle.Vehicles.CompProperties_VehicleLoading" />
+      <li Class="Axle.Vehicles.CompProperties_VehicleWorldTravel" />
     </comps>
     <inspectorTabs>
       <li>Axle.Vehicles.ITab_VehicleCargo</li>
@@ -57,6 +58,8 @@
         <turnSpeed>120</turnSpeed>
         <baseMoveCost>13</baseMoveCost>
         <orientationBuckets>8</orientationBuckets>
+        <!-- Half a walking caravan's 3300 ticks per world tile, so about twice its pace. Tune freely. -->
+        <worldTicksPerTile>1650</worldTicksPerTile>
       </li>
     </modExtensions>
   </ThingDef>

@@ -12,6 +12,14 @@ public class VehicleProperties : DefModExtension {
     [UsedImplicitly]
     public readonly float moveSpeed = 4f;
 
+    /// <summary>
+    /// Ticks to cross one world-map tile, in the same unit vanilla uses for caravans: a walking caravan's
+    /// pace is 3300 (about 18 tiles a day), so half that is twice as fast. Terrain, roads and season
+    /// multiply it, exactly as they do for a caravan.
+    /// </summary>
+    [UsedImplicitly]
+    public readonly int worldTicksPerTile = 1650;
+
     /// <summary>Turn rate, in degrees per second.</summary>
     [UsedImplicitly]
     public readonly float turnSpeed = 120f;

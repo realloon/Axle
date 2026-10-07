@@ -92,8 +92,7 @@ public class VehiclePathFollower : IExposable {
 
     public void Init() {
         pos = vehicle.Position.ToVector3Shifted();
-        heading = 0f;
-        actionStartHeading = 0f;
+        heading = 0f;        actionStartHeading = 0f;
         bucket = 0;
         actions.Clear();
         cells.Clear();
@@ -107,6 +106,14 @@ public class VehiclePathFollower : IExposable {
         holds.Clear();
         smoothedPos = pos;
         lastTweenFrame = -1;
+    }
+
+    /// <summary>
+    /// Points a standing vehicle at an absolute heading. Only for posing it as it appears - driving sets its
+    /// own heading - and it must be called after spawning, because <see cref="Init"/> faces north.
+    /// </summary>
+    public void SetHeading(float angle) {
+        heading = angle;
     }
 
     public void SetDestination(IntVec3 goal) {

@@ -30,15 +30,33 @@ public static class Patch_Selector_HandleMapClicks {
         }
 
         TMPVehicles.Clear();
+        var refused = false;
         List<object> selected = Find.Selector.SelectedObjects;
         for (var i = 0; i < selected.Count; i++) {
-            if (selected[i] is Vehicle vehicle) {
-                TMPVehicles.Add(vehicle);
+            if (selected[i] is not Vehicle vehicle) {
+                continue;
             }
+
+            // A vehicle on its way out of the map ignores move orders. Say so rather than swallowing the
+            // click, the same way the follower reports a destination it cannot path to.
+            if (vehicle.GetComp<CompVehicleWorldTravel>()?.Departing == true) {
+                refused = true;
+                Messages.Message("Axle: " + vehicle.LabelShort + " is leaving for the world map.", vehicle,
+                    MessageTypeDefOf.RejectInput, historical: false);
+                continue;
+            }
+
+            TMPVehicles.Add(vehicle);
         }
 
         if (TMPVehicles.Count == 0) {
-            return true;
+            if (!refused) {
+                // Nothing selected that we handle: let vanilla keep the click.
+                return true;
+            }
+
+            Event.current.Use();
+            return false;
         }
 
         var map = Find.CurrentMap;

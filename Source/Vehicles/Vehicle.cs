@@ -111,6 +111,9 @@ public class Vehicle : ThingWithComps {
             defaultDesc = "Choose a parking spot and orientation.",
             icon = TexCommand.Install,
             hotKey = KeyBindingDefOf.Misc1,
+            // A vehicle on its way out of the map must not be re-parked: the trip owns its pathing.
+            Disabled = this.GetComp<CompVehicleWorldTravel>()?.Departing == true,
+            disabledReason = "Axle: the vehicle is leaving for the world map.", 
             action = delegate {
                 if (Spawned) {
                     Find.DesignatorManager.Select(new Designator_ParkVehicle(this));
