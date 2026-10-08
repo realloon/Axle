@@ -8,4 +8,8 @@
   <Axle_TestVehicle.comps.0.bays.1.label>货舱</Axle_TestVehicle.comps.0.bays.1.label>
   <Axle_ParkedBlocker.label>停放的载具</Axle_ParkedBlocker.label>
   <Axle_ParkedBlocker.description>停下的载具在地图上占据的隐形足迹。它阻挡移动与射击，并能提供掩体，因此小人可以依托停放的载具作战。</Axle_ParkedBlocker.description>
+  <!-- The missile launchers, and the projectile standing in for a missile. -->
+  <Axle_TestVehicle.verbs.1.label>左导弹发射器</Axle_TestVehicle.verbs.1.label>
+  <Axle_TestVehicle.verbs.2.label>右导弹发射器</Axle_TestVehicle.verbs.2.label>
+  <Axle_VehicleMissile.label>载具导弹</Axle_VehicleMissile.label>
 </LanguageData>

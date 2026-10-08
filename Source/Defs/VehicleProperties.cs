@@ -25,28 +25,6 @@ public class VehicleProperties : DefModExtension {
     [UsedImplicitly]
     public readonly IntRange impactDamage = new(15, 30);
 
-    /// <summary>
-    /// The turret drawn over the body, or empty for none. Its offset is in the vehicle's own frame, so a turret
-    /// sitting aft stays aft whichever way the vehicle is pointing.
-    /// </summary>
-    [UsedImplicitly]
-    public readonly string turretTexPath = "";
-
-    /// <summary>World size of the turret sprite, as its own canvas - not the body's, which may differ.</summary>
-    [UsedImplicitly]
-    public readonly Vector2 turretDrawSize = new(3f, 3f);
-
-    /// <summary>
-    /// Where the body's mounting ring is, in the body's own frame: x to its right, z towards its nose. One for the
-    /// north/south sprites and one for the east/west ones, since those two pairs were drawn separately and their
-    /// raised angles differ - and one each is enough, because the sprites within a pair are mirror images, so the
-    /// same offset describes a mirrored sprite: only the sideways part flips, which is done for west.
-    /// </summary>
-    [UsedImplicitly]
-    public readonly Vector2 turretOffsetVertical = new(0f, -0.3f);
-
-    [UsedImplicitly]
-    public readonly Vector2 turretOffsetHorizontal = new(-0.15f, -0.25f);
 
     /// <summary>Turn rate, in degrees per second.</summary>
     [UsedImplicitly]
