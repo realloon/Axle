@@ -88,6 +88,11 @@
         </turrets>
       </li>
       <li Class="Axle.Vehicles.CompProperties_VehicleImpact" />
+      <!-- Ruts in snow and soft ground, the way a pawn leaves footprints. -->
+      <li Class="Axle.Vehicles.CompProperties_VehicleTracks">
+        <interval>0.6</interval>
+        <halfWidth>1</halfWidth>
+      </li>
       <li Class="Axle.Vehicles.CompProperties_VehicleScare">
         <frightenRadius>8</frightenRadius>
       </li>
