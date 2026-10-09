@@ -1,4 +1,3 @@
-using JetBrains.Annotations;
 using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
@@ -6,14 +5,9 @@ using Verse;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// Picks what a vehicle's cargo bay should hold, using vanilla Dialog_LoadTransporters' widget, minus the
-/// pawns - people walk in under their own orders.
-/// </summary>
 /// <remarks>
 /// The numbers mean "how much to have aboard", not "how much to fetch", so goods already in the bay are
-/// listed alongside those on the ground. That is also why there is no Clear button: clearing would mean
-/// unloading, which is what Cancel load is for.
+/// listed alongside those on the ground.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public class Dialog_LoadVehicleCargo : Window {
@@ -43,10 +37,7 @@ public class Dialog_LoadVehicleCargo : Window {
 
     public override Vector2 InitialSize => new(800f, 600f);
 
-    /// <summary>
-    /// Every row the player could want: what a bay would take from the map, plus what is already in the bay,
-    /// so a loaded row can be brought back down. Forbidden items are listed but marked unselectable.
-    /// </summary>
+    /// <summary>Forbidden items are listed but marked unselectable.</summary>
     private void CalculateTransferables() {
         transferables = [];
 
@@ -64,14 +55,13 @@ public class Dialog_LoadVehicleCargo : Window {
             }
         }
 
-        // Interactive is per transferable: a row is shut off only when nothing in it could move at all.
+        // A row is interactive only when something in it could actually move.
         foreach (var transferable in transferables) {
             transferable.interactive = transferable.things.Any(thing =>
                 thing.Spawned ? cargo.CanLoad(thing) : cargo.Accepts(thing));
         }
 
-        // Open on what the order wants rather than resetting the player's choices: a row's target is what is
-        // already aboard plus what the existing order still owes it.
+        // Target = already aboard + still owed, so reopening keeps the existing order's choices.
         foreach (var planned in cargo.toLoad) {
             if (planned.CountToTransfer <= 0 || planned.AnyThing == null) {
                 continue;
@@ -96,7 +86,6 @@ public class Dialog_LoadVehicleCargo : Window {
         existing.things.Add(thing);
     }
 
-    /// <summary>How much of a row's def is already in the bay.</summary>
     private int Aboard(TransferableOneWay transferable) {
         var bay = cargo.Bay(CargoBayKind.Cargo);
         return bay == null
@@ -155,8 +144,7 @@ public class Dialog_LoadVehicleCargo : Window {
 
             if (target >= aboard || bay == null) continue;
 
-            // Snapshot: dropping mutates the hold this walks. Matching by def is right here because a cargo
-            // row is one def.
+            // Snapshot: dropping mutates the hold this walks.
             var excess = aboard - target;
             foreach (var held in bay.Contents.ToList()) {
                 if (excess <= 0) break;

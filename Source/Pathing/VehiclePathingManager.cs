@@ -9,11 +9,9 @@ using Axle.Vehicles;
 namespace Axle.Pathing;
 
 /// <summary>
-/// Per-map pathing service. Owns the baked per-type navigation grids, a stable snapshot of the
-/// live path grids, and a small set of reusable A* jobs. Moves are enqueued and scheduled one at
-/// a time so worker threads do the work instead of the main thread waiting on it.
-/// Reachability is decided only by the eight-way motion search: the arbitrary-angle shortcut is an
-/// optimiser over an existing route and never grants access to a cell that search could not reach.
+/// Per-map pathing service. Reachability is decided only by the eight-way motion search: the
+/// arbitrary-angle shortcut is an optimiser over an existing route and never grants access to a
+/// cell that search could not reach.
 /// </summary>
 [UsedImplicitly]
 public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
@@ -125,8 +123,8 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     /// <summary>
     /// Whether <paramref name="vehicle"/> may take the spot at <paramref name="cell"/> facing
-    /// <paramref name="bucket"/>: it must fit the static world (terrain + stopped vehicles), not
-    /// overlap a moving vehicle, and not collide with a spot another vehicle already claimed.
+    /// <paramref name="bucket"/>: fit the static world, not overlap a moving vehicle, and not
+    /// collide with a spot another vehicle already claimed.
     /// </summary>
     public bool CanPark(Vehicle vehicle, IntVec3 cell, int bucket) {
         if (!CanFit(vehicle, cell, bucket)) return false;
@@ -463,7 +461,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     /// <summary>
     /// True if the body at <paramref name="cell"/> facing <paramref name="bucket"/> fits the static
-    /// world: impassable terrain plus vehicles that have stopped (which act as walls).
+    /// world. Impassable terrain and stopped vehicles both count; the latter are walls.
     /// </summary>
     private bool CanFit(Vehicle vehicle, IntVec3 cell, int bucket) {
         if (!cell.InBounds(map)) return false;
@@ -476,7 +474,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             if (grid.blocked[map.cellIndices.CellToIndex(cell) * n + bucket] != 0) return false;
         }
 
-        // Parked vehicles are walls: the requested footprint must not cover a parked cell.
+        // Parked vehicles act as walls: the footprint must not cover one.
         footprintScratch.Clear();
         OrientedFootprint(vehicle.def.size, bucket * (360f / buckets), footprintScratch);
         foreach (var offset in footprintScratch) {
@@ -496,10 +494,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         }
     }
 
-    /// <summary>
-    /// True if the body can move one cell along its heading from <paramref name="cell"/> (forward or
-    /// backward): the whole swept strip is clear of terrain and of parked vehicles.
-    /// </summary>
     public bool CanDrive(Vehicle vehicle, IntVec3 cell, int bucket, bool forward) {
         if (!grids.TryGetValue(vehicle.def, out var grid)) return true;
         if (!cell.InBounds(map)) return false;
@@ -517,10 +511,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return true;
     }
 
-    /// <summary>
-    /// True if the body fits at <paramref name="cell"/> for every orientation bucket swept between
-    /// the two headings, against impassable terrain and stopped vehicles (which act as walls).
-    /// </summary>
     public bool CanRotateInPlace(Vehicle vehicle, IntVec3 cell, float fromHeading, float toHeading) {
         if (!grids.TryGetValue(vehicle.def, out var grid)) {
             return true;
@@ -611,7 +601,9 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
                 continue;
             }
 
-            if (footprint != null && footprint.cell == v.Position && footprint.heading == v.follower.Heading) {
+            if (footprint != null && footprint.cell == v.Position
+                                  && Mathf.Abs(Mathf.DeltaAngle(footprint.heading, v.follower.Heading)) <
+                                  HeadingTolerance) {
                 continue;
             }
 
@@ -637,6 +629,13 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             ParkedRevision += 1;
         }
     }
+
+    /// <summary>
+    /// How far a parked vehicle's heading may drift before its footprint is rebuilt, in degrees. The footprint is
+    /// only read through cell rounding, so a hundredth of a degree cannot change it, but an exact comparison
+    /// against a heading that is interpolated every tick would rebuild it - and its blockers - for nothing.
+    /// </summary>
+    private const float HeadingTolerance = 0.01f;
 
     private static ThingDef? _parkedBlockerDef;
 
@@ -872,10 +871,8 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     /// <summary>
     /// Rewrites an eight-way route into fewer straight runs at arbitrary headings, each validated with
-    /// the collision model the follower later re-checks. Every leg replaces a fully executable run and
-    /// the route still starts and ends on a search pose (a cell centre facing a bucket, or the park
-    /// heading), so the planner and the executor never disagree about where the vehicle is. This is an
-    /// optimiser only: it runs on an existing eight-way route and never changes which cells are reachable.
+    /// the collision model the follower later re-checks. It is an optimiser only: it never changes which
+    /// cells are reachable, and both ends still land on a search pose.
     /// </summary>
     private void ShortenPath(Vehicle vehicle, IntVec3 goal, int goalHeading, List<byte> actions, List<IntVec3> cells,
         List<float> headings) {

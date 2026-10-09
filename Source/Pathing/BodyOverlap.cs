@@ -11,10 +11,10 @@ public static class BodyOverlap {
         var fb = Axis(hb);
         var rb = new Vector2(fb.y, -fb.x);
 
-        return !Separated(pa, fa, ra, sa, pb, fb, rb, sb, fa)
-               && !Separated(pa, fa, ra, sa, pb, fb, rb, sb, ra)
-               && !Separated(pa, fa, ra, sa, pb, fb, rb, sb, fb)
-               && !Separated(pa, fa, ra, sa, pb, fb, rb, sb, rb);
+        return !Separated(pa, fa, ra, sa, pb, fb, rb, sb, fa) &&
+               !Separated(pa, fa, ra, sa, pb, fb, rb, sb, ra) &&
+               !Separated(pa, fa, ra, sa, pb, fb, rb, sb, fb) &&
+               !Separated(pa, fa, ra, sa, pb, fb, rb, sb, rb);
     }
 
     private static Vector2 Axis(float headingDeg) {

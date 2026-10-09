@@ -9,8 +9,8 @@ using Axle.World;
 namespace Axle.HarmonyPatches;
 
 /// <remarks>
-/// Not Caravan: vanilla's WorldSelector.HandleWorldClicks is written entirely in terms of one, so a vehicle
-/// can only inherit that interaction by taking the click first.
+/// Vanilla's WorldSelector.HandleWorldClicks is written entirely in terms of Caravan, so a vehicle can only
+/// inherit that interaction by taking the click first.
 /// </remarks>
 [HarmonyPatch(typeof(WorldSelector), "HandleWorldClicks")]
 // ReSharper disable once InconsistentNaming
@@ -34,14 +34,13 @@ public static class Patch_WorldSelector_HandleWorldClicks {
 
         Event.current.Use();
 
-        // Vanilla's own split: at a world object, offer its arrival actions; on empty ground, just drive there.
         if (Find.WorldObjects.MapParentAt(tile) is not { } mapParent) {
             VehicleWorldTravel.OrderToTile(vehicle, tile);
             return false;
         }
 
-        // Not FloatMenuWorld: it removes itself on sight unless the single selected object is a Caravan. Its
-        // revalidation is unneeded anyway, because the option is re-checked when the vehicle arrives.
+        // Not FloatMenuWorld: it removes itself unless the single selected object is a Caravan; revalidation
+        // is unnecessary because the option is re-checked on arrival.
         Find.WindowStack.Add(new FloatMenu(
             [
                 .. VehicleArrivalAction.MenuOptionsFor(vehicle.Vehicle, mapParent,

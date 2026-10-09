@@ -11,8 +11,8 @@ using Axle.World;
 namespace Axle.HarmonyPatches;
 
 /// <remarks>
-/// Both patched methods begin with playerNegotiator.GetCaravan() and use it unguarded, so a negotiator
-/// riding in a vehicle would crash them. Supplying the cargo bay as the player's side is the whole change.
+/// Both patched methods call playerNegotiator.GetCaravan() unguarded and would crash for a negotiator riding
+/// in a vehicle; supplying the cargo bay as the player's side is the whole change.
 /// </remarks>
 [HarmonyPatch(typeof(Settlement_TraderTracker))]
 public static class Patch_SettlementTraderTracker_VehicleCargo {
@@ -25,8 +25,7 @@ public static class Patch_SettlementTraderTracker_VehicleCargo {
             return true;
         }
 
-        // A copy: this list is read while the player adjusts the deal. Whether a thing may be sold at all is
-        // the deal's own question, so it is not repeated here.
+        // A copy: this list is read while the player adjusts the deal.
         __result = new List<Thing>(bay.Contents);
         return false;
     }
@@ -44,8 +43,7 @@ public static class Patch_SettlementTraderTracker_VehicleCargo {
         var thing = toGive.SplitOff(countToGive);
         thing.PreTraded(TradeAction.PlayerBuys, playerNegotiator, ___settlement);
 
-        // Ask how much the bay can take before splitting anything off: the part that went in cannot be told
-        // apart from the part that did not.
+        // Compute the bay's capacity before splitting, or the part that went in can't be told from the rest.
         var fits = Mathf.Min(thing.stackCount, vehicle.Cargo.hold.GetCountCanAccept(thing));
         var all = fits == thing.stackCount;
         if (fits > 0) {

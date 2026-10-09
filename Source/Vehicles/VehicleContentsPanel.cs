@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using JetBrains.Annotations;
 using RimWorld;
 using RimWorld.Planet;
@@ -8,11 +6,9 @@ using Verse;
 
 namespace Axle.Vehicles;
 
-/// <summary>What is aboard a vehicle, drawn the same way on a map and on the world map.</summary>
 /// <remarks>
-/// Not ITab_ContentsBase: a world selection is a WorldObject, not a Thing, so there is nothing for it to be a
-/// tab of. The rows are vanilla's contents rows, so a player already knows them; abandon buttons appear only
-/// when asked for, because goods cannot be put down on the world map.
+/// Not ITab_ContentsBase: a world selection is a WorldObject, not a Thing. Abandon buttons appear only when
+/// asked for, since goods cannot be put down on the world map.
 /// </remarks>
 [UsedImplicitly]
 public static class VehicleContentsPanel {
@@ -26,7 +22,7 @@ public static class VehicleContentsPanel {
 
     private static readonly Color HighlightColor = ITab_Pawn_Gear.HighlightColor;
 
-    /// <summary>Draws the panel; <paramref name="allowRemove"/> is true only on the local map.</summary>
+    /// <summary><paramref name="allowRemove"/> is true only on the local map.</summary>
     public static void Draw(Vector2 size, CompVehicleCargo cargo, bool allowRemove, ref Vector2 scrollPosition,
         ref float lastDrawnHeight) {
         var outRect = new Rect(Vector2.zero, size).ContractedBy(10f);
@@ -64,7 +60,7 @@ public static class VehicleContentsPanel {
         var buttonY = rect.y + (rect.height - RowButtonSize) / 2f;
 
         if (drop != null) {
-            // Vanilla's two buttons: the count one only for a stack, and both take this much back out.
+            // Vanilla's two buttons: the count one only for a stack.
             if (thing.stackCount != 1 && Widgets.ButtonImage(
                     new Rect(rect.x + rect.width - RowButtonSize, buttonY, RowButtonSize, RowButtonSize),
                     CaravanThingsTabUtility.AbandonSpecificCountButtonTex)) {

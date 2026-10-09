@@ -1,27 +1,17 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
-using RimWorld;
 using UnityEngine;
+using RimWorld;
 using Verse;
 using Verse.AI;
 
 namespace Axle.Vehicles;
 
 /// <summary>
-/// The vehicle's armament, as turrets and the weapons coaxially mounted on them: a vehicle may have none, one, or
-/// several turrets, and each turret carries however many weapons are drawn on its sprite.
+/// The vehicle's armament, as turrets and the weapons coaxially mounted on them.
 /// </summary>
-/// <remarks>
-/// Vanilla's turret loop is followed per turret: look for a threat every fifteen ticks and traverse onto it, at a
-/// speed that can be watched rather than snapping. Each weapon then fires on its own terms - its own verb, its own
-/// target, its own reload - whenever its target falls inside its arc, which is measured from where the turret
-/// points. An arc of zero, the default, means the turret has to be on the target, which is how a turret's main gun
-/// works: the turret is its aiming mechanism. A coaxially mounted secondary gives itself a wider arc, so it can
-/// engage what the turret is near rather than only what the main gun is shooting at.
-/// </remarks>
 [UsedImplicitly]
 public class CompVehicleWeapons : ThingComp {
-    /// <summary>Vanilla's own interval between looking for something to shoot.</summary>
+    /// <summary>Vanilla's interval between target scans.</summary>
     private const int TargetScanInterval = 15;
 
     private List<TurretStation> turrets = [];
@@ -65,8 +55,8 @@ public class CompVehicleWeapons : ThingComp {
     }
 
     /// <summary>
-    /// Draws every turret at its own mount, turned by its own aim. The mount offset is applied in the body's frame,
-    /// because that is where the piece of hull it is bolted to is, while the sprite faces the turret's own aim.
+    /// Draws every turret at its own mount, turned by its own aim. The mount offset is applied in the body's frame
+    /// - where the hull it is bolted to is - while the sprite faces the turret's own aim.
     /// </summary>
     public void DrawTurrets(Vector3 drawLoc, float heading, Rot4 rot) {
         foreach (var turret in turrets) {
@@ -82,10 +72,9 @@ public class CompVehicleWeapons : ThingComp {
         }
     }
 
-    /// <summary>Vanilla's sight rule with one difference: the ray starts at the footprint cell nearest the target
-    /// and skips the vehicle's own cells. A stopped vehicle is filled with invisible wall, so a ray cast from inside
-    /// it is blocked by the vehicle itself; a vehicle sees over its own hull. Past the footprint it is vanilla's
-    /// rule exactly.</summary>
+    /// <summary>Vanilla's sight rule except the ray starts at the footprint cell nearest the target and skips the
+    /// vehicle's own cells: a stopped vehicle is filled with invisible wall, so a ray cast from inside it would be
+    /// blocked by itself. Past the footprint it is vanilla's rule exactly.</summary>
     private static bool HasLineOfSightTo(Thing thing, Vehicle vehicle) {
         var occupied = vehicle.OccupiedRect();
         var targetCells = thing.OccupiedRect();
@@ -94,9 +83,7 @@ public class CompVehicleWeapons : ThingComp {
         foreach (var cell in GenSight.PointsOnLineOfSight(start, thing.Position)) {
             // Its own cells do not have to be see-over-able: a wall is not something you look over, it is
             // something you look at, and vanilla's sight rule stops short of the target for the same reason.
-            if (cell == start || occupied.Contains(cell) || targetCells.Contains(cell)) {
-                continue;
-            }
+            if (cell == start || occupied.Contains(cell) || targetCells.Contains(cell)) continue;
 
             if (!cell.CanBeSeenOverFast(vehicle.Map)) {
                 return false;
@@ -107,17 +94,12 @@ public class CompVehicleWeapons : ThingComp {
     }
 
     private static bool WantsToShoot(Thing thing, Vehicle vehicle) =>
-        thing is not Pawn pawn
-        || ((pawn.Faction != Faction.OfPlayer || !pawn.IsPrisoner)
-            && !GenAI.MachinesLike(vehicle.Faction, pawn));
+        thing is not Pawn pawn ||
+        ((pawn.Faction != Faction.OfPlayer || !pawn.IsPrisoner) && !GenAI.MachinesLike(vehicle.Faction, pawn));
 
     private static float BearingTo(LocalTargetInfo targ, Vehicle vehicle) =>
         (targ.Cell.ToVector3Shifted() - vehicle.DrawPos).AngleFlat();
 
-    /// <summary>
-    /// The commands a player expects of a turret - hold fire, force a target, release it - given per weapon, since
-    /// a vehicle may carry several and they are controlled separately. Follows what a vanilla turret offers.
-    /// </summary>
     public override IEnumerable<Gizmo> CompGetGizmosExtra() {
         if (parent.Faction != Faction.OfPlayer) {
             yield break;
@@ -125,13 +107,10 @@ public class CompVehicleWeapons : ThingComp {
 
         foreach (var turret in turrets) {
             foreach (var weapon in turret.Weapons) {
-                if (weapon.Verb is not { } verb) {
-                    continue;
-                }
+                if (weapon.Verb is null) continue;
 
-                // One gizmo per weapon, drawn as a row of buttons inside a single gizmo: a bar with three
-                // entries for every weapon is what this avoids, and a gizmo draws its own cell, so the weapon's
-                // commands live in one of them.
+                // One gizmo per weapon: its commands are nested as quarters of a single cell rather than
+                // drawn as a separate button each.
                 var commands = new Command_VehicleWeapon { station = weapon };
 
                 commands.Add(new Command_Target {
@@ -174,10 +153,14 @@ public class CompVehicleWeapons : ThingComp {
     }
 
     /// <summary>
-    /// A weapon's commands, laid out in the four quarters of one ordinary-sized gizmo - three at most, so far.
-    /// Each quarter is drawn here, because a command always draws itself at full height and cannot fit in a
-    /// quarter, but the click is handed to the command itself, so targeting and toggling stay vanilla's.
+    /// A weapon's commands, laid out in the four quarters of one ordinary-sized gizmo, in reading order. The
+    /// quarters are drawn here because a command draws itself full-height and cannot fit in one, but clicks are
+    /// handed to the command itself, so targeting and toggling stay vanilla's.
     /// </summary>
+    // ReSharper disable once InconsistentNaming
+    private static readonly Vector2[] Quarters = [new(0f, 0f), new(1f, 0f), new(0f, 1f), new(1f, 1f)];
+
+    // ReSharper disable once InconsistentNaming
     private class Command_VehicleWeapon : Gizmo {
         public WeaponStation station = null!;
 
@@ -188,23 +171,21 @@ public class CompVehicleWeapons : ThingComp {
         public override float GetWidth(float maxWidth) => Height;
 
         public override GizmoResult GizmoOnGUI(Vector2 topLeft, float maxWidth, GizmoRenderParms parms) {
+            const float quarter = Height / 2f;
             var cell = new Rect(topLeft.x, topLeft.y, Height, Height);
-            var quarter = Height / 2f;
 
             Text.Font = GameFont.Tiny;
 
-            // One background for the gizmo as a whole, vanilla's own full-sized command background, with the parts
-            // nested inside it rather than each drawing a button of its own.
+            // One vanilla command background for the whole gizmo, with the parts nested inside it.
             GUI.color = Color.white;
             GenUI.DrawTextureWithMaterial(cell, parts[0].BGTexture, null);
 
             for (var i = 0; i < parts.Count; i++) {
                 var part = parts[i];
-                var rect = new Rect(cell.x + ((i % 2) * quarter), cell.y + ((i / 2) * quarter), quarter, quarter);
+                var at = Quarters[i];
+                var rect = new Rect(cell.x + at.x * quarter, cell.y + at.y * quarter, quarter, quarter);
                 var icon = part.icon;
-                if (icon == null) {
-                    continue;
-                }
+                if (icon == null) continue;
 
                 if (Mouse.IsOver(rect)) {
                     Widgets.DrawLightHighlight(rect);
@@ -223,9 +204,8 @@ public class CompVehicleWeapons : ThingComp {
                 TooltipHandler.TipRegion(rect, part.defaultDesc);
             }
 
-            // The name of the weapon, drawn the way a vanilla gizmo draws its own label, so it sits where a player
-            // expects to read it.
             var label = station.LabelCap;
+            // ReSharper disable once InvertIf
             if (!label.NullOrEmpty()) {
                 var labelHeight = Text.CalcHeight(label, cell.width + 0.1f);
                 var labelRect = new Rect(cell.x, cell.yMax - labelHeight + 12f, cell.width, labelHeight);
@@ -244,7 +224,6 @@ public class CompVehicleWeapons : ThingComp {
         return verbs != null && index >= 0 && index < verbs.Count ? verbs[index] : null;
     }
 
-    /// <summary>A turret: where it is bolted, where it points, and what it is pointing at.</summary>
     [UsedImplicitly]
     public class TurretStation : IExposable {
         public VehicleTurretProps props = null!;
@@ -254,7 +233,6 @@ public class CompVehicleWeapons : ThingComp {
         public Vehicle vehicle = null!;
 
         public IReadOnlyList<WeaponStation> Weapons => weapons;
-        private CompVehicleWeapons owner = null!;
         private List<WeaponStation> weapons = [];
 
         public TurretStation() { }
@@ -264,7 +242,6 @@ public class CompVehicleWeapons : ThingComp {
         }
 
         public void Bind(CompVehicleWeapons owner) {
-            this.owner = owner;
             vehicle = (Vehicle)owner.parent;
 
             if (weapons.Count != props.weapons.Count) {
@@ -296,7 +273,6 @@ public class CompVehicleWeapons : ThingComp {
             return position;
         }
 
-        /// <summary>Where a weapon's next shot leaves from, in the turret's frame, through the turret's aim.</summary>
         public Vector3 MuzzleFrom(Vehicle vehicle, Vector2 muzzle) =>
             Position(vehicle.DrawPos, vehicle.follower.Heading, vehicle.Rotation)
             + Quaternion.Euler(0f, aimAngle, 0f) * new Vector3(muzzle.x, 0f, muzzle.y);
@@ -317,10 +293,8 @@ public class CompVehicleWeapons : ThingComp {
                 weapon.Tick(vehicle);
             }
         }
-
     }
 
-    /// <summary>A weapon on a turret: its verb, its muzzles, and the arc in which it may shoot.</summary>
     [UsedImplicitly]
     public class WeaponStation : IExposable, IAttackTargetSearcher {
         /// <summary>How close the turret has to be to the target when the weapon declares no arc, in degrees.</summary>
@@ -335,15 +309,14 @@ public class CompVehicleWeapons : ThingComp {
 
         public LocalTargetInfo ForcedTarget => forcedTarget;
 
-        public Verb? Verb => verb;
+        public Verb? Verb { get; private set; }
 
         /// <summary>The weapon's name, from the verb it fires, so every command can say which weapon it is for.</summary>
-        public string LabelCap => verb?.verbProps.label.NullOrEmpty() == false
-            ? verb.verbProps.label.CapitalizeFirst()
+        public string LabelCap => Verb?.verbProps.label.NullOrEmpty() == false
+            ? Verb.verbProps.label.CapitalizeFirst()
             : "";
 
         private TurretStation turret = null!;
-        private Verb? verb;
         private LocalTargetInfo target = LocalTargetInfo.Invalid;
         private LocalTargetInfo forcedTarget = LocalTargetInfo.Invalid;
         private int burstCooldownTicksLeft;
@@ -358,7 +331,7 @@ public class CompVehicleWeapons : ThingComp {
 
         Thing IAttackTargetSearcher.Thing => turret.vehicle;
 
-        Verb IAttackTargetSearcher.CurrentEffectiveVerb => verb!;
+        Verb IAttackTargetSearcher.CurrentEffectiveVerb => Verb!;
 
         public LocalTargetInfo LastAttackedTarget { get; private set; } = LocalTargetInfo.Invalid;
 
@@ -366,7 +339,7 @@ public class CompVehicleWeapons : ThingComp {
 
         public void Bind(TurretStation turret, Verb? verb) {
             this.turret = turret;
-            this.verb = verb;
+            Verb = verb;
 
             if (verb is Verb_VehicleWeapon weaponVerb) {
                 weaponVerb.station = this;
@@ -387,9 +360,6 @@ public class CompVehicleWeapons : ThingComp {
             Scribe_TargetInfo.Look(ref target, "target");
         }
 
-        /// <summary>
-        /// Takes the target the player pointed at, or refuses it with the reason, the way a vanilla turret does.
-        /// </summary>
         public void SetForcedTarget(LocalTargetInfo targ) {
             if (!targ.IsValid) {
                 ClearForcedTarget();
@@ -397,13 +367,13 @@ public class CompVehicleWeapons : ThingComp {
             }
 
             var vehicle = turret.vehicle;
-            if (targ.Cell.DistanceTo(vehicle.Position) < verb!.verbProps.EffectiveMinRange(targ, vehicle)) {
+            if (targ.Cell.DistanceTo(vehicle.Position) < Verb!.verbProps.EffectiveMinRange(targ, vehicle)) {
                 Messages.Message("MessageTargetBelowMinimumRange".Translate(), vehicle,
                     MessageTypeDefOf.RejectInput, historical: false);
                 return;
             }
 
-            if (targ.Cell.DistanceTo(vehicle.Position) > verb.EffectiveRange) {
+            if (targ.Cell.DistanceTo(vehicle.Position) > Verb.EffectiveRange) {
                 Messages.Message("MessageTargetBeyondMaximumRange".Translate(), vehicle,
                     MessageTypeDefOf.RejectInput, historical: false);
                 return;
@@ -416,7 +386,7 @@ public class CompVehicleWeapons : ThingComp {
             }
 
             forcedTarget = targ;
-            (verb as Verb_VehicleWeapon)?.CancelBurst();
+            (Verb as Verb_VehicleWeapon)?.CancelBurst();
             if (burstWarmupTicksLeft <= 0) {
                 burstWarmupTicksLeft = 1;
             }
@@ -424,7 +394,7 @@ public class CompVehicleWeapons : ThingComp {
 
         public void ClearForcedTarget() {
             forcedTarget = LocalTargetInfo.Invalid;
-            (verb as Verb_VehicleWeapon)?.CancelBurst();
+            (Verb as Verb_VehicleWeapon)?.CancelBurst();
         }
 
         public void ToggleHoldFire() {
@@ -435,9 +405,7 @@ public class CompVehicleWeapons : ThingComp {
         }
 
         public void Tick(Vehicle vehicle) {
-            if (verb == null) {
-                return;
-            }
+            if (Verb == null) return;
 
             if (forcedTarget.ThingDestroyed) {
                 ClearForcedTarget();
@@ -447,9 +415,7 @@ public class CompVehicleWeapons : ThingComp {
                 burstCooldownTicksLeft--;
             }
 
-            if (verb.state == VerbState.Bursting) {
-                return;
-            }
+            if (Verb.state == VerbState.Bursting) return;
 
             if (!StillShootable(vehicle)) {
                 target = LocalTargetInfo.Invalid;
@@ -467,7 +433,7 @@ public class CompVehicleWeapons : ThingComp {
                 target = found is Thing thing ? new LocalTargetInfo(thing) : LocalTargetInfo.Invalid;
 
                 if (target.IsValid) {
-                    burstWarmupTicksLeft = Mathf.Max(1, verb.verbProps.warmupTime.SecondsToTicks());
+                    burstWarmupTicksLeft = Mathf.Max(1, Verb.verbProps.warmupTime.SecondsToTicks());
                 }
             }
 
@@ -479,19 +445,17 @@ public class CompVehicleWeapons : ThingComp {
         }
 
         /// <summary>
-        /// Whether what this weapon is engaging is still worth engaging. A target is held until it is gone, out of
-        /// reach or out of sight, rather than re-picked every search: the finder avoids whatever it last shot at, so
-        /// a weapon that searched again while it already had a target would swing between two enemies instead of
-        /// killing one.
+        /// Whether what this weapon is engaging is still worth engaging. A target is held until it is gone, out
+        /// of reach or out of sight, rather than re-picked every search: the finder avoids whatever it last shot
+        /// at, so searching again mid-target would swing between two enemies.
         /// </summary>
         private bool StillShootable(Vehicle vehicle) =>
-            target.IsValid
-            && target.Thing is { Spawned: true } thing
-            && WantsToShoot(thing, vehicle)
-            && HasLineOfSightTo(thing, vehicle)
-            && target.Cell.DistanceTo(vehicle.Position) <= verb!.EffectiveRange;
+            target is { IsValid: true, Thing: { Spawned: true } thing } &&
+            WantsToShoot(thing, vehicle) &&
+            HasLineOfSightTo(thing, vehicle) &&
+            target.Cell.DistanceTo(vehicle.Position) <=
+            Verb!.EffectiveRange;
 
-        /// <summary>Where the next shot leaves from, taken through the turret's aim.</summary>
         public Vector3 MuzzleFrom(Vehicle vehicle) {
             var muzzle = props.muzzleOffsets.Count == 0
                 ? Vector2.zero
@@ -501,9 +465,8 @@ public class CompVehicleWeapons : ThingComp {
 
         /// <summary>
         /// Whether the target lies in this weapon's arc, counted from where the turret points. An arc of zero -
-        /// what a weapon has when the def says nothing - means the turret has to be on the target, which is how a
-        /// turret's main gun is aimed. A wider arc lets a coaxially mounted weapon engage whatever the turret is
-        /// near, instead of only the one thing the turret itself is shooting at.
+        /// the default - means the turret itself must be on the target, which is how a turret's main gun is aimed;
+        /// a wider arc lets a coaxially mounted weapon engage whatever the turret is near.
         /// </summary>
         private bool InArc() {
             if (!Target.IsValid) {
@@ -522,10 +485,10 @@ public class CompVehicleWeapons : ThingComp {
         }
 
         private void Fire(LocalTargetInfo targ) {
-            if (verb!.TryStartCastOn(targ)) {
-                LastAttackedTarget = targ;
-                LastAttackTargetTick = Find.TickManager.TicksGame;
-            }
+            if (!Verb!.TryStartCastOn(targ)) return;
+
+            LastAttackedTarget = targ;
+            LastAttackTargetTick = Find.TickManager.TicksGame;
         }
 
         private void BurstComplete() {
@@ -536,7 +499,6 @@ public class CompVehicleWeapons : ThingComp {
 
 [UsedImplicitly]
 public class VehicleTurretProps {
-    /// <summary>The turret's sprite, drawn over the body at its mount.</summary>
     [UsedImplicitly]
     public string texPath = "";
 
@@ -545,9 +507,9 @@ public class VehicleTurretProps {
     public Vector2 drawSize = new(3f, 3f);
 
     /// <summary>
-    /// Where the turret is bolted, in the body's own frame: x to its right, z towards its nose. Two of them, for
-    /// the same reason the body has four sprites: the north/south pair and the east/west one are mirrored images,
-    /// so the south and west cases follow by flipping the sideways part.
+    /// Where the turret is bolted, in the body's own frame: x to its right, z towards its nose. Two of them
+    /// because the north/south pair and the east/west one are mirrored images, so the south and west cases
+    /// follow by flipping the sideways part.
     /// </summary>
     [UsedImplicitly]
     public Vector2 mountOffsetVertical = new(0f, -0.3f);
@@ -555,11 +517,10 @@ public class VehicleTurretProps {
     [UsedImplicitly]
     public Vector2 mountOffsetHorizontal = new(-0.15f, -0.25f);
 
-    /// <summary>How fast the turret traverses, in degrees per second.</summary>
+    /// <summary>Degrees per second.</summary>
     [UsedImplicitly]
     public float turnSpeed = 90f;
 
-    /// <summary>The weapons drawn on this turret's sprite.</summary>
     [UsedImplicitly]
     public List<VehicleWeaponProps> weapons = [];
 }
@@ -572,25 +533,24 @@ public class VehicleWeaponProps {
 
     /// <summary>
     /// Where shots leave from, in the turret's own frame, one entry per barrel: a twin weapon alternates between
-    /// them. Defined once, because the turret's sprite is one image turned by its aim, not one per orientation.
+    /// them. Defined once because the turret's sprite is one image turned by its aim, not one per orientation.
     /// </summary>
     [UsedImplicitly]
     public List<Vector2> muzzleOffsets = [];
 
     /// <summary>
-    /// What this weapon's shots are judged by, as the accuracy stat a vanilla turret carries. Negative leaves it
-    /// to the vehicle's own, and a vehicle without one shoots perfectly, so it is worth setting.
+    /// The accuracy stat a vanilla turret carries. Negative leaves it to the vehicle's own; a vehicle without
+    /// one shoots perfectly, so it is worth setting.
     /// </summary>
     [UsedImplicitly]
     public float accuracy = -1f;
 
-    /// <summary>Seconds to wait after a burst before firing again.</summary>
     [UsedImplicitly]
     public float burstCooldown = 2f;
 
     /// <summary>
-    /// The arc it may shoot in, in degrees either side of where the turret points. Left at zero, the weapon needs
-    /// the turret itself to be on the target.
+    /// The arc it may shoot in, in degrees either side of where the turret points. Left at zero, the weapon
+    /// needs the turret itself to be on the target.
     /// </summary>
     [UsedImplicitly]
     public float arcMin;
@@ -599,7 +559,7 @@ public class VehicleWeaponProps {
     public float arcMax;
 }
 
-[UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleWeapons : CompProperties {
     [UsedImplicitly]
     public List<VehicleTurretProps> turrets = [];

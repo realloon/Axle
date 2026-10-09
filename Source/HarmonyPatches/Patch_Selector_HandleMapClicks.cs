@@ -8,10 +8,8 @@ using Axle.Vehicles;
 namespace Axle.HarmonyPatches;
 
 /// <summary>
-/// Gives selected vehicles the drafted-pawn style order: right-click a cell to drive there.
-/// Vanilla's <see cref="Selector"/> only builds a float menu when pawns are selected
-/// (<c>button == 1 &amp;&amp; SelectedPawns.Any()</c>), so we intercept that specific case and
-/// issue the move directly, then consume the event.
+/// Vanilla's <see cref="Selector"/> only handles right-click when pawns are selected, so intercept that
+/// case to give selected vehicles the same right-click-to-drive order.
 /// </summary>
 [HarmonyPatch(typeof(Selector), "HandleMapClicks")]
 // ReSharper disable once InconsistentNaming
@@ -33,8 +31,7 @@ public static class Patch_Selector_HandleMapClicks {
         for (var i = 0; i < selected.Count; i++) {
             if (selected[i] is not Vehicle vehicle) continue;
 
-            // A vehicle on its way out of the map ignores move orders. Say so rather than swallowing the
-            // click, the same way the follower reports a destination it cannot path to.
+            // A departing vehicle ignores move orders; report it rather than swallowing the click.
             if (vehicle.GetComp<CompVehicleWorldTravel>()?.Departing == true) {
                 refused = true;
                 Messages.Message("Axle_LeavingForWorldMap".Translate(vehicle.LabelShort), vehicle,
@@ -47,7 +44,6 @@ public static class Patch_Selector_HandleMapClicks {
 
         if (TMPVehicles.Count == 0) {
             if (!refused) {
-                // Nothing selected that we handle: let vanilla keep the click.
                 return true;
             }
 

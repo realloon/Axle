@@ -296,10 +296,8 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     /// the tick, and this comp runs before CompVehicleWorldTravel, so a rider is employed before departure.
     /// </remarks>
     private void EnsureRidersAreRiding() {
-        for (var i = 0; i < hold.Count; i++) {
-            if (hold[i] is not Pawn rider || rider.InMentalState) {
-                continue;
-            }
+        foreach (var t in hold) {
+            if (t is not Pawn rider || rider.InMentalState) continue;
 
             if (rider.jobs.curJob?.def != AxleJobDefOf.Axle_RidingVehicle) {
                 rider.jobs.StartJob(JobMaker.MakeJob(AxleJobDefOf.Axle_RidingVehicle), JobCondition.InterruptForced);

@@ -6,10 +6,7 @@ using Verse.Steam;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// Building-style placement for parking a vehicle, rotated one orientation bucket (45 degrees) at a time - a
-/// bucket matches the headings a stopped vehicle can keep.
-/// </summary>
+/// <summary>Building-style parking placement, rotated one orientation bucket at a time to match a stopped vehicle's headings.</summary>
 // ReSharper disable once InconsistentNaming
 public class Designator_ParkVehicle : Designator {
     // Own window id: vanilla's rotation controls use 73095, and sharing the slot would make the two fight.
@@ -29,10 +26,7 @@ public class Designator_ParkVehicle : Designator {
 
     private int Buckets => Mathf.Max(1, vehicle.props.orientationBuckets);
 
-    /// <summary>
-    /// Draws the two-arrow rotation panel vanilla shows for building placement. Not
-    /// DesignatorUtility.GUIDoRotationControls: that helper is Rot4-only (90 degree steps).
-    /// </summary>
+    /// <summary>Vanilla's two-arrow rotation panel, not DesignatorUtility.GUIDoRotationControls (Rot4-only, 90-degree steps).</summary>
     public override void DoExtraGuiControls(float leftX, float bottomY) {
         var winRect = new Rect(leftX, bottomY - 90f, 200f, 90f);
         Find.WindowStack.ImmediateWindow(RotationControlsWindowId, winRect, WindowLayer.GameUI, delegate {
@@ -114,8 +108,7 @@ public class Designator_ParkVehicle : Designator {
         var ok = CanDesignateCell(c).Accepted;
         var ghostCol = ok ? Designator_Place.CanPlaceColor : Designator_Place.CannotPlaceColor;
 
-        // Draw the vehicle's own sprite at the exact placement heading: the sprite is four-way, so pick the
-        // nearest cardinal and pass the leftover angle.
+        // The sprite is four-way, so pick the nearest cardinal and pass the leftover angle separately.
         var angle = placingBucket * (360f / Buckets);
         var cardinal = new Rot4(Mathf.RoundToInt(Mathf.Repeat(angle, 360f) / 90f) % 4);
         var ghost = GhostUtility.GhostGraphicFor(vehicle.def.graphic, vehicle.def, ghostCol);

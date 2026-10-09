@@ -9,11 +9,14 @@ namespace Axle.World;
 /// <remarks>
 /// Not CaravanArrivalAction: vanilla's are all written against Caravan. StillValid takes the vehicle, not its
 /// world object, because the same menu is offered before departure, while the vehicle is still on a map.
+/// A chosen action is scribed, because a journey can be saved and loaded mid-flight, and Scribe_Deep rebuilds it
+/// with no arguments: every subclass needs a parameterless constructor for that, even though nothing calls it.
 /// </remarks>
 [StaticConstructorOnStartup]
 public abstract class VehicleArrivalAction : IExposable {
     /// <summary>Vanilla's own command art, for the actions it also offers as commands.</summary>
     protected static readonly Texture2D TradeIcon = ContentFinder<Texture2D>.Get("UI/Commands/Trade");
+
     protected static readonly Texture2D AttackIcon = ContentFinder<Texture2D>.Get("UI/Commands/AttackSettlement");
     protected static readonly Texture2D GiftsIcon = ContentFinder<Texture2D>.Get("UI/Commands/OfferGifts");
     protected static readonly Texture2D EnterIcon = ContentFinder<Texture2D>.Get("UI/Commands/EnterCave");
@@ -51,8 +54,8 @@ public abstract class VehicleArrivalAction : IExposable {
             yield return new VehicleArrivalAction_Attack(settlement);
         }
 
-        // Trade and gifts are world-map actions in vanilla: for a settlement with no map that is not the
-        // player's. Each can still be refused for its own reasons.
+        // Trade and gifts are world-map actions in vanilla: for a settlement with no map that is not the player's.
+        // ReSharper disable once InvertIf
         if (!settlement.HasMap && settlement.Faction != Faction.OfPlayer && !settlement.Faction.def.permanentEnemy) {
             yield return new VehicleArrivalAction_Trade(settlement);
             yield return new VehicleArrivalAction_OfferGifts(settlement);
@@ -60,8 +63,9 @@ public abstract class VehicleArrivalAction : IExposable {
     }
 
     public static IEnumerable<FloatMenuOption> MenuOptionsFor(Vehicle vehicle, MapParent mapParent,
-        Action<VehicleArrivalAction> chosen) =>
-        ActionsFor(mapParent).Select(action => Option(vehicle, action, mapParent.Tile, chosen));
+        Action<VehicleArrivalAction> chosen) {
+        return ActionsFor(mapParent).Select(action => Option(vehicle, action, mapParent.Tile, chosen));
+    }
 
     public Command CommandFor(VehicleWorldObject vehicle) {
         var report = StillValid(vehicle.Vehicle, vehicle.Tile);

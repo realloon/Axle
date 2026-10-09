@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
 using UnityEngine;
 using Verse;
@@ -9,9 +8,8 @@ namespace Axle.Vehicles;
 /// The material for every weapon sprite any vehicle def declares.
 /// </summary>
 /// <remarks>
-/// Loaded in a static constructor, which RimWorld calls on the main thread at startup, rather than when a vehicle
-/// spawns: loading a texture or building a material anywhere else risks being off the main thread, which Unity
-/// refuses outright and silently leaves nothing to draw.
+/// Built in a static constructor, which RimWorld runs on the main thread at startup: loading a texture off the
+/// main thread risks Unity refusing the call and leaving nothing to draw.
 /// </remarks>
 [StaticConstructorOnStartup]
 [UsedImplicitly]
@@ -35,6 +33,5 @@ public static class VehicleWeaponMaterials {
         }
     }
 
-    public static Material? For(string texPath) =>
-        Materials.TryGetValue(texPath, out var material) ? material : null;
+    public static Material? For(string texPath) => Materials.GetValueOrDefault(texPath);
 }

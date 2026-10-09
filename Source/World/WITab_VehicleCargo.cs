@@ -1,7 +1,6 @@
 using JetBrains.Annotations;
 using UnityEngine;
 using RimWorld.Planet;
-using Verse;
 using Axle.Vehicles;
 
 namespace Axle.World;
@@ -27,7 +26,6 @@ public class WITab_VehicleCargo : WITab {
         size = new Vector2(460f, Mathf.Min(420f, PaneTopY - 30f));
     }
 
-    /// <summary>Same panel as the local map, but with nothing removable: there is nowhere to put goods down.</summary>
     protected override void FillTab() =>
         VehicleContentsPanel.Draw(size, Vehicle.Cargo, allowRemove: false, ref scrollPosition, ref lastDrawnHeight);
 }

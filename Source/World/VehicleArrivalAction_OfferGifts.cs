@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
@@ -6,15 +7,13 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// Offers the cargo bay's goods to a settlement as a gift. Vanilla only allows this towards a faction that is
-/// hostile, which is the point of it: giving things away to buy goodwill.
-/// </summary>
+/// <summary>Vanilla only allows this towards a hostile faction: giving things away to buy goodwill.</summary>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_OfferGifts : VehicleArrivalAction {
     /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
+    [UsedImplicitly]
     public VehicleArrivalAction_OfferGifts() { }
 
     public VehicleArrivalAction_OfferGifts(Settlement settlement) {

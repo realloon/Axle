@@ -1,16 +1,13 @@
 using UnityEngine;
 using RimWorld;
 using Verse;
-using Verse.AI;
 
 namespace Axle.Vehicles;
 
 /// <summary>What a bay holds, which is also what its capacity is counted in.</summary>
 public enum CargoBayKind {
-    /// <summary>People, limited by a head count.</summary>
     Crew,
 
-    /// <summary>Anything that is not a person, limited by mass in kg.</summary>
     Cargo,
 }
 

@@ -350,7 +350,6 @@ public struct FindPlanJob : IJob {
         // nothing, so outLength stays 0 — the caller reads that as "arrived" (an empty route), which
         // is distinct from a failed search (negative length).
 
-        // Walk the states forward and emit the action that produced each one.
         var prev = rawPath[n - 1];
         var prevCell = prev / buckets;
         var prevHeading = prev - prevCell * buckets;
@@ -429,8 +428,12 @@ public sealed class PathScratch : IDisposable {
     }
 
     public uint NextGeneration() {
-        generation++;
-        if (generation == 0) generation = 1;
+        generation += 1;
+
+        if (generation == 0) {
+            generation = 1;
+        }
+
         return generation;
     }
 

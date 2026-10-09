@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -5,15 +6,13 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// Visits a settlement: arriving is the whole action, exactly as it is for a caravan, which only announces
-/// itself. The map is generated later, if the player chooses to drive in.
-/// </summary>
+/// <summary>Arriving only announces the visit; the map is generated later if the player drives in.</summary>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Visit : VehicleArrivalAction {
     /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
+    [UsedImplicitly]
     public VehicleArrivalAction_Visit() { }
 
     public VehicleArrivalAction_Visit(Settlement settlement) {
@@ -49,5 +48,5 @@ public class VehicleArrivalAction_Visit : VehicleArrivalAction {
     }
 
     private static FloatMenuAcceptanceReport CanVisit(Settlement settlement) =>
-        settlement.Spawned && settlement.Visitable;
+        settlement is { Spawned: true, Visitable: true };
 }

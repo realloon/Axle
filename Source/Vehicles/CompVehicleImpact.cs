@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using JetBrains.Annotations;
-using RimWorld;
 using UnityEngine;
 using Verse;
 
@@ -86,9 +84,6 @@ public class CompVehicleImpact : ThingComp {
         pawn.TakeDamage(damage);
     }
 
-    /// <summary>
-    /// Steps a pawn off the body, nearest cell first.
-    /// </summary>
     /// <remarks>
     /// Not CellFinder.TryFindBestPawnStandCell: a driving vehicle's own cells are standable, so the best stand
     /// cell could be one underneath it.
@@ -112,6 +107,7 @@ public class CompVehicleImpact : ThingComp {
 }
 
 [UsedImplicitly]
+// ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleImpact : CompProperties {
     public CompProperties_VehicleImpact() {
         compClass = typeof(CompVehicleImpact);

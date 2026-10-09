@@ -6,21 +6,15 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// Moving a vehicle between a local map and the world map. Crew and cargo stay inside it; only the vehicle
-/// changes owner.
-/// </summary>
+/// <summary>Crew and cargo stay inside the vehicle; only the vehicle changes owner.</summary>
 public static class VehicleWorldTravel {
     public static void OrderToTile(VehicleWorldObject vehicle, PlanetTile tile,
         VehicleArrivalAction? arrivalAction = null) {
-        if (!tile.Valid) return;
-        if (vehicle.follower.StartPath(tile, arrivalAction)) return;
+        if (!tile.Valid || vehicle.follower.StartPath(tile, arrivalAction)) return;
 
-        Messages.Message("Axle_CannotDriveThere".Translate(), vehicle, MessageTypeDefOf.RejectInput,
-            historical: false);
+        Messages.Message("Axle_CannotDriveThere".Translate(), vehicle, MessageTypeDefOf.RejectInput, historical: false);
     }
 
-    /// <summary>Sends a spawned vehicle to the world map, then straight on to the picked tile, as one order.</summary>
     public static void Depart(Vehicle vehicle, PlanetTile destination, VehicleArrivalAction? arrivalAction = null) {
         var world = (VehicleWorldObject)WorldObjectMaker.MakeWorldObject(AxleWorldObjectDefOf.Axle_VehicleWorldObject);
         world.Tile = vehicle.Map.Tile;
@@ -52,7 +46,6 @@ public static class VehicleWorldTravel {
         // Only after spawning: SpawnSetup runs follower.Init(), which faces every new arrival north.
         vehicle.follower.SetHeading(rot.AsAngle);
 
-        // Follow with the camera the way vanilla follows an arriving caravan: the player was on the world map.
         CameraJumper.TryJumpAndSelect(vehicle);
     }
 
@@ -71,12 +64,16 @@ public static class VehicleWorldTravel {
         var map = vehicle.Map;
         var band = Mathf.Max(vehicle.def.size.x, vehicle.def.size.z);
         var rect = vehicle.OccupiedRect();
-        return rect.Min.x < band || rect.Min.z < band
-                                 || rect.Max.x >= map.Size.x - band || rect.Max.z >= map.Size.z - band;
+        return rect.Min.x < band ||
+               rect.Min.z < band ||
+               rect.Max.x >= map.Size.x - band ||
+               rect.Max.z >= map.Size.z - band;
     }
 
     private static bool TouchesMapEdge(CellRect rect, Map map) =>
-        rect.Min.x <= 0 || rect.Min.z <= 0 || rect.Max.x >= map.Size.x - 1 || rect.Max.z >= map.Size.z - 1;
+        rect.Min.x <= 0 || rect.Min.z <= 0 ||
+        rect.Max.x >= map.Size.x - 1 ||
+        rect.Max.z >= map.Size.z - 1;
 
     /// <remarks>
     /// Entry rejects fogged cells, as vanilla does when it puts a party down; exit does not, or a vehicle
@@ -113,9 +110,6 @@ public static class VehicleWorldTravel {
             : new IntVec3(0, 0, inward.z > 0 ? 1 : -1);
     }
 
-    /// <summary>
-    /// The parking bucket that faces away from the map, i.e. the direction the vehicle is driving out in.
-    /// </summary>
     /// <remarks>
     /// Facing out costs nothing: a footprint is centred on its position, so a half turn leaves the same rect.
     /// </remarks>

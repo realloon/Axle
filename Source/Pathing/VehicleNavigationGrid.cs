@@ -8,11 +8,6 @@ namespace Axle.Pathing;
 
 /// <summary>
 /// Per-vehicle-type navigation data, baked once per map and reused by every vehicle of that type.
-/// Two sets of oriented-body checks are baked:
-/// <list type="bullet">
-/// <item>resting: the body centered on a cell, one entry per orientation bucket;</item>
-/// <item>driving: the body swept from a cell one step along its heading (forward or backward).</item>
-/// </list>
 /// Collision is evaluated on cell centers, so a cell counts as covered when its center falls inside
 /// the body at some point of the motion.
 /// </summary>

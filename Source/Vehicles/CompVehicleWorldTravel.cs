@@ -8,22 +8,15 @@ using Axle.World;
 
 namespace Axle.Vehicles;
 
-/// <remarks>
-/// Departure mirrors forming a caravan: the order names the world tile, the vehicle drives to the edge in
-/// front of the player, and only leaves the map once it is standing there.
-/// </remarks>
+/// <remarks>The vehicle leaves the map only once it has driven to the chosen edge tile.</remarks>
 [StaticConstructorOnStartup]
 [UsedImplicitly]
 public class CompVehicleWorldTravel : ThingComp {
-    /// <summary>Vanilla's icon for leaving a map and travelling the world.</summary>
     private static readonly Texture2D DepartTex = ContentFinder<Texture2D>.Get("UI/Commands/FormCaravan");
 
     private static readonly Texture2D CancelTex = ContentFinder<Texture2D>.Get("UI/Designators/Cancel");
 
-    /// <summary>
-    /// The world tile being left for. The waiting has to survive a save, because the vehicle only becomes a
-    /// world object once it has driven to the edge.
-    /// </summary>
+    /// <summary>Scribed because the vehicle becomes a world object only after reaching the edge.</summary>
     private PlanetTile pendingDeparture = PlanetTile.Invalid;
 
     private VehicleArrivalAction? pendingAction;
@@ -78,19 +71,13 @@ public class CompVehicleWorldTravel : ThingComp {
         }
     }
 
-    /// <summary>
-    /// Drops the trip and settles the vehicle: ordering it to its own cell is the existing way to say "stop
-    /// here", which lets the parked layer notice it and block its footprint like any other stop.
-    /// </summary>
+    /// <summary>Ordering the vehicle to its own cell is how "stop here" is said, so the parked layer blocks its footprint.</summary>
     private void CancelTrip(Vehicle vehicle) {
         pendingDeparture = PlanetTile.Invalid;
         vehicle.follower.SetDestination(vehicle.Position);
     }
 
-    /// <summary>
-    /// Vanilla's launch shape (CompLaunchable.StartChoosingDestination): show the world, drop the selection,
-    /// let the player point at a tile. Nothing is ordered until one is picked.
-    /// </summary>
+    /// <summary>Vanilla's launch shape (CompLaunchable.StartChoosingDestination): nothing is ordered until a tile is picked.</summary>
     private void ChooseDestination(Vehicle vehicle) {
         var origin = vehicle.Tile;
         CameraJumper.TryJump(CameraJumper.GetWorldTarget(new GlobalTargetInfo(origin)));
@@ -138,8 +125,7 @@ public class CompVehicleWorldTravel : ThingComp {
         pendingDeparture = destination;
         pendingAction = action;
 
-        // Park at the edge rather than simply driving there, facing the way out. Parking is what fixes the
-        // final orientation, so the vehicle arrives pointing at the edge it is about to leave by.
+        // Park at the edge rather than driving there: parking fixes the final orientation, facing the way out.
         vehicle.follower.SetParkOrder(edgeCell, VehicleWorldTravel.OutwardBucket(vehicle, vehicle.Map, edgeCell));
         return true;
     }

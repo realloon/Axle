@@ -7,15 +7,14 @@ using Axle.Pathing;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// A player-driven land vehicle: a thin <see cref="ThingWithComps"/> owning a continuous pose and rendering,
-/// with routing delegated to <see cref="VehiclePathingManager"/>. No Pawn or Building semantics.
+/// A player-driven land vehicle: a thin <see cref="ThingWithComps"/> owning a continuous pose and
+/// rendering, with routing delegated to <see cref="VehiclePathingManager"/>.
 /// </summary>
 [UsedImplicitly]
 public class Vehicle : ThingWithComps, IRenameable {
     public VehicleProperties props = new();
     public VehiclePathFollower follower;
 
-    /// <summary>The player's name for this vehicle, absent until they give it one.</summary>
     private string? vehicleName;
 
     /// <summary>Named as vanilla's shuttle is, so the name follows the vehicle onto the world map and back.</summary>
@@ -112,7 +111,7 @@ public class Vehicle : ThingWithComps, IRenameable {
         // Pass the leftover angle so the body keeps turning between the four sprites.
         Graphic.Draw(drawLoc, rot, this, heading - rot.AsAngle);
 
-        this.GetComp<CompVehicleWeapons>()?.DrawTurrets(drawLoc, heading, rot);
+        GetComp<CompVehicleWeapons>()?.DrawTurrets(drawLoc, heading, rot);
     }
 
     /// <summary>
@@ -146,7 +145,7 @@ public class Vehicle : ThingWithComps, IRenameable {
             icon = TexCommand.Install,
             hotKey = KeyBindingDefOf.Misc1,
             // A vehicle on its way out of the map must not be re-parked: the trip owns its pathing.
-            Disabled = this.GetComp<CompVehicleWorldTravel>()?.Departing == true,
+            Disabled = GetComp<CompVehicleWorldTravel>()?.Departing == true,
             disabledReason = "Axle_DepartDisabled".Translate(),
             action = delegate {
                 if (Spawned) {

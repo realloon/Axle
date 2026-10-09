@@ -6,15 +6,13 @@ using Verse.AI;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// Sends haulers after whatever a vehicle's load plan still owes, in vanilla's scanner shape: it hands out
-/// JobDefOf.HaulToContainer with no lord machinery, as WorkGiver_ConstructDeliverResources does.
+/// Hands out JobDefOf.HaulToContainer with no lord machinery, as WorkGiver_ConstructDeliverResources does.
 /// </summary>
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
 public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     /// <summary>
-    /// Vehicles qualify for this group because their def carries an IThingHolder comp, so no registry or def
-    /// list is needed and any future vehicle def is covered.
+    /// Vehicles qualify because their def carries an IThingHolder comp, so no registry or def list is needed.
     /// </summary>
     public override ThingRequest PotentialWorkThingRequest => ThingRequest.ForGroup(ThingRequestGroup.ThingHolder);
 
@@ -40,9 +38,8 @@ public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     }
 
     /// <summary>
-    /// The first thing in the plan this pawn could go and fetch. The capacity test is the same query
-    /// HaulToContainerJob sizes the job with: a job whose count comes out 0 dies on its first toil and would
-    /// be offered again forever.
+    /// The capacity test matches the query HaulToContainerJob sizes the job with: a job whose count comes out
+    /// 0 dies on its first toil and would be offered again forever.
     /// </summary>
     private static Thing? FindLoadable(Pawn pawn, CompVehicleCargo cargo) => cargo.WantedThings
         .Where(thing => cargo.hold.GetCountCanAccept(thing) > 0)

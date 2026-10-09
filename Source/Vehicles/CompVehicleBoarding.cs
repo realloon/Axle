@@ -5,10 +5,7 @@ using Verse.AI;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// Orders for the crew bay: send a pawn aboard, or turn the crew out. It owns no storage - it reads
-/// the crew bay off <see cref="CompVehicleCargo"/> and turns the decision into a job.
-/// </summary>
+/// <summary>Boarding orders. Owns no storage; reads the crew bay off <see cref="CompVehicleCargo"/>.</summary>
 [UsedImplicitly]
 public class CompVehicleBoarding : ThingComp {
     private CompVehicleCargo? Cargo => parent.GetComp<CompVehicleCargo>();

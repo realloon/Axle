@@ -5,17 +5,14 @@ using Verse;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// The hold's owner, with the vehicle's capacity rules wired into the two places vanilla consults.
-/// <see cref="GetCountCanAccept"/> is what <c>HaulAIUtility.HaulToContainerJob</c> asks before it sends a
-/// hauler, so it decides how much a pawn is told to bring; <see cref="TryAdd"/> otherwise takes a whole
-/// stack the moment any space is left, so it is clamped too. Without both, a cargo bay's mass limit
-/// would be advisory only and haulers could overshoot it.
+/// Wires the vehicle's capacity rules into the two places vanilla consults: <see cref="GetCountCanAccept"/>
+/// decides how much a <c>HaulAIUtility.HaulToContainerJob</c> hauler is told to bring, and <see cref="TryAdd"/>
+/// is clamped because it otherwise takes a whole stack the moment any space is left.
 /// </summary>
 [UsedImplicitly]
 public class VehicleHold(CompVehicleCargo cargo) : ThingOwner<Thing>(cargo) {
     public override int GetCountCanAccept(Thing item, bool canMergeWithExistingStacks = true) {
-        // Ask the base first: it is what rejects null, an empty stack and anything not held here, and it
-        // must answer before the bays are consulted at all.
+        // Base first: it rejects null, empty stacks and foreign things, and must answer before the bays.
         var stackLimit = base.GetCountCanAccept(item, canMergeWithExistingStacks);
         return stackLimit <= 0 ? 0 : Mathf.Min(stackLimit, cargo.AcceptableCount(item));
     }

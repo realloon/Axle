@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
@@ -7,14 +8,14 @@ using Axle.Vehicles;
 namespace Axle.World;
 
 /// <summary>
-/// Drives into the map on the destination tile once the vehicle gets there - the vehicle's version of a
-/// caravan's "Enter colony", and the reason arriving at your own colony needs no second order.
+/// Drives into the map on the destination tile once the vehicle gets there; the vehicle's "Enter colony".
 /// </summary>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Enter : VehicleArrivalAction {
     /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private MapParent mapParent = null!;
 
+    [UsedImplicitly]
     public VehicleArrivalAction_Enter() { }
 
     public VehicleArrivalAction_Enter(MapParent mapParent) {

@@ -8,9 +8,8 @@ using Axle.Vehicles;
 namespace Axle.HarmonyPatches;
 
 /// <summary>
-/// Vanilla draws the selection bracket as an axis-aligned rectangle. A vehicle is drawn at a
-/// continuous heading, so for a vehicle we place the four corner quads on its oriented footprint
-/// and turn each quad by the heading. At a cardinal heading this is identical to vanilla.
+/// Vanilla draws the selection bracket as an axis-aligned rectangle, but a vehicle is drawn at a continuous
+/// heading, so place the four corner quads on its oriented footprint.
 /// </summary>
 [HarmonyPatch(typeof(SelectionDrawer), nameof(SelectionDrawer.DrawSelectionBracketFor))]
 // The static Material has to be built on the main thread; without this the type's initializer can run

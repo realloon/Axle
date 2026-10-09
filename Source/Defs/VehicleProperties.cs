@@ -6,14 +6,11 @@ namespace Axle;
 
 /// <summary>Per-def vehicle tuning, attached through &lt;modExtensions&gt;, so content defs stay plain ThingDefs.</summary>
 public class VehicleProperties : DefModExtension {
-    /// <summary>Forward speed, in cells per second.</summary>
+    /// <summary>Cells per second.</summary>
     [UsedImplicitly]
     public readonly float moveSpeed = 4f;
 
-    /// <summary>
-    /// Ticks to cross one world tile, in vanilla's caravan unit: a walking caravan's pace is 3300, so half
-    /// that is twice as fast. Terrain, roads and season multiply it, as they do for a caravan.
-    /// </summary>
+    /// <summary>Ticks to cross one world tile; vanilla's walking caravan pace is 3300, so this is twice as fast.</summary>
     [UsedImplicitly]
     public readonly int worldTicksPerTile = 1650;
 
@@ -26,7 +23,7 @@ public class VehicleProperties : DefModExtension {
     public readonly IntRange impactDamage = new(15, 30);
 
 
-    /// <summary>Turn rate, in degrees per second.</summary>
+    /// <summary>Degrees per second.</summary>
     [UsedImplicitly]
     public readonly float turnSpeed = 120f;
 

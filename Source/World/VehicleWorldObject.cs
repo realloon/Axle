@@ -9,7 +9,7 @@ namespace Axle.World;
 
 /// <remarks>
 /// Holds the vehicle itself, despawned with DestroyMode.WillReplace - the mode CompVehicleCargo reads as
-/// "moving house, keep what is aboard" - so crew and cargo never have to be unpacked and repacked.
+/// "keep what is aboard" - so crew and cargo need no unpacking and repacking.
 /// </remarks>
 [UsedImplicitly]
 public class VehicleWorldObject : WorldObject, IThingHolder {
@@ -17,7 +17,7 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
 
     public VehicleWorldPathFollower follower;
 
-    /// <summary>The vehicle. This object is only ever added to the world with its vehicle already aboard.</summary>
+    /// <summary>The sole vehicle; this object is only ever added to the world with it already aboard.</summary>
     public Vehicle Vehicle => (Vehicle)contents[0];
 
     public CompVehicleCargo Cargo => Vehicle.GetComp<CompVehicleCargo>();
@@ -81,8 +81,8 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
             yield return gizmo;
         }
 
-        // Standing on a world object, offer what can be done there, as vanilla does for a caravan that has
-        // reached a settlement. Only actions with command art appear; the rest live in the menu.
+        // As vanilla does for a caravan at a settlement. Only actions with command art appear; the rest live in
+        // the menu.
         if (Find.WorldObjects.MapParentAt(Tile) is { } mapParent) {
             foreach (var action in VehicleArrivalAction.ActionsFor(mapParent).Where(action => action.Icon != null)) {
                 yield return action.CommandFor(this);

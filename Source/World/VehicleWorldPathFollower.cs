@@ -6,9 +6,9 @@ using Verse;
 namespace Axle.World;
 
 /// <remarks>
-/// Not Caravan_PathFollower: it holds a private Caravan, so it cannot drive a non-caravan world object.
-/// Unlike vanilla, which teleports a stuck caravan to the nearest walkable tile and destroys it, a vehicle
-/// simply refuses to set off - losing a loaded vehicle to a stray terrain change is not acceptable.
+/// Not Caravan_PathFollower: it holds a private Caravan, so it cannot drive a non-caravan world object. And
+/// unlike vanilla, which teleports a stuck caravan to a walkable tile and destroys it, a vehicle refuses to
+/// set off - losing a loaded vehicle to a stray terrain change is not acceptable.
 /// </remarks>
 public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
     /// <summary>How far ahead vanilla looks for a newly impassable tile.</summary>
@@ -17,8 +17,8 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
     private bool moving;
 
     /// <summary>
-    /// Holding position, not stopping: the leg being crossed and the cost paid on it are left alone, so the
-    /// vehicle keeps being drawn where it is.
+    /// Holding position, not stopping: the leg and the cost paid on it are left alone, so the vehicle stays
+    /// drawn where it is.
     /// </summary>
     public bool paused;
 
@@ -61,8 +61,8 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
     public void DrawPath() {
         if (curPath is not { Found: true } || curPath.NodesLeftCount <= 0) return;
 
-        // Vanilla's chain drawing uses the caravan only for its live position; null is fine here, because the
-        // one segment that does depend on that position is added below.
+        // Vanilla's chain drawing uses the caravan only for its live position; null is fine, because the one
+        // segment that does depend on it is added below.
         curPath.DrawPath(null);
 
         const float offsetFromSurface = 0.08f;
@@ -89,8 +89,8 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         Scribe_Values.Look(ref nextTileCostLeft, "nextTileCostLeft");
         Scribe_Values.Look(ref nextTileCostTotal, "nextTileCostTotal");
 
-        // The path itself is deliberately not saved: nextTile and the cost left on it fully describe the leg,
-        // so a load resumes mid-leg and only regenerates a path when the leg runs out.
+        // The path is deliberately not saved: nextTile and the cost left on it fully describe the leg, so a
+        // load resumes mid-leg and only regenerates a path when the leg runs out.
         if (Scribe.mode == LoadSaveMode.PostLoadInit) {
             curPath = null;
         }
@@ -149,15 +149,13 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
 
     /// <summary>
     /// Vanilla's tick shape: pay down the current leg or advance a tile, never both in one tick. The world
-    /// ticker passes delta 15 while the world view is not selected, so it has to be multiplied in.
+    /// ticker passes delta 15 while the world view is not selected, so it must be multiplied in.
     /// </summary>
     public void PatherTickInterval(int delta) {
-        if (paused) {
-            return;
-        }
+        if (paused) return;
 
-        // Vanilla's guard: an arrival action that stops being possible ends the journey with a word to the
-        // player, rather than being quietly dropped on arrival.
+        // Vanilla's guard: an arrival action that stops being possible ends the journey with a message, rather
+        // than being quietly dropped on arrival.
         if (moving && arrivalAction != null && !arrivalAction.StillValid(owner.Vehicle, destTile).Accepted) {
             Messages.Message("Axle_ActionNoLongerValid".Translate(owner.Label), owner,
                 MessageTypeDefOf.NegativeEvent, historical: false);
@@ -172,7 +170,7 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         }
     }
 
-    private bool IsPassable(PlanetTile tile) => !Find.World.Impassable(tile);
+    private static bool IsPassable(PlanetTile tile) => !Find.World.Impassable(tile);
 
     private bool IsNextTilePassable() => IsPassable(nextTile);
 
@@ -181,7 +179,7 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
             return false;
         }
 
-        if (curPath == null || !curPath.Found || curPath.NodesLeftCount == 0) {
+        if (curPath is not { Found: true } || curPath.NodesLeftCount == 0) {
             return true;
         }
 
@@ -212,18 +210,18 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         var from = moving && nextTile.Valid && IsNextTilePassable() ? nextTile : owner.Tile;
         var path = from.Layer.Pather.FindPath(from, destTile, null);
 
-        if (path.Found && from != owner.Tile) {
-            if (path.NodesLeftCount >= 2 && path.Peek(1) == owner.Tile) {
-                // The new route goes back the way we came: mirror the progress already made on this leg.
-                path.ConsumeNextNode();
-                if (moving) {
-                    previousTileForDrawingIfInDoubt = nextTile;
-                    nextTile = owner.Tile;
-                    nextTileCostLeft = nextTileCostTotal - nextTileCostLeft;
-                }
-            } else {
-                path.AddNodeAtStart(owner.Tile);
-            }
+        if (!path.Found || from == owner.Tile) return path;
+
+        if (path.NodesLeftCount >= 2 && path.Peek(1) == owner.Tile) {
+            // The new route goes back the way we came: mirror the progress already made on this leg.
+            path.ConsumeNextNode();
+            if (!moving) return path;
+
+            previousTileForDrawingIfInDoubt = nextTile;
+            nextTile = owner.Tile;
+            nextTileCostLeft = nextTileCostTotal - nextTileCostLeft;
+        } else {
+            path.AddNodeAtStart(owner.Tile);
         }
 
         return path;
@@ -237,15 +235,15 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
 
         owner.Tile = nextTile;
 
-        if (!NeedNewPath() || TrySetNewPath()) {
-            if (owner.Tile == destTile) {
-                PatherArrived();
-            } else if (curPath!.NodesLeftCount == 0) {
-                Log.Error("Axle: " + owner + " ran out of path nodes; treating it as arrived.");
-                PatherArrived();
-            } else {
-                SetupMoveIntoNextTile();
-            }
+        if (NeedNewPath() && !TrySetNewPath()) return;
+
+        if (owner.Tile == destTile) {
+            PatherArrived();
+        } else if (curPath!.NodesLeftCount == 0) {
+            Log.Error("Axle: " + owner + " ran out of path nodes; treating it as arrived.");
+            PatherArrived();
+        } else {
+            SetupMoveIntoNextTile();
         }
     }
 
@@ -297,8 +295,7 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
             return;
         }
 
-        Messages.Message("Axle_Arrived".Translate(owner.Label), owner,
-            MessageTypeDefOf.TaskCompletion);
+        Messages.Message("Axle_Arrived".Translate(owner.Label), owner, MessageTypeDefOf.TaskCompletion);
     }
 
     private void PatherFailed() => StopDead();

@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
@@ -6,9 +7,6 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// Drives to a settlement and comes in at its edge to attack it.
-/// </summary>
 /// <remarks>
 /// Vanilla's AttackNow is a caravan-shaped method, but everything in it except "put the travellers on the
 /// map" turns out to be caravan-free: the map generation, the goodwill change, the potentially-hostile notice
@@ -19,6 +17,7 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
     /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
+    [UsedImplicitly]
     public VehicleArrivalAction_Attack() { }
 
     public VehicleArrivalAction_Attack(Settlement settlement) {
@@ -77,14 +76,14 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
         var generated = !settlement.HasMap;
         var map = GetOrGenerateMapUtility.GetOrGenerateMap(settlement.Tile, null);
 
-        TaggedString letterText = "Axle_ReachedSettlement".Translate(vehicle.Label, settlement.Label).CapitalizeFirst();
+        var letterText = "Axle_ReachedSettlement".Translate(vehicle.Label, settlement.Label).CapitalizeFirst();
         SettlementUtility.AffectRelationsOnAttacked(settlement, ref letterText);
         if (generated) {
             Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
         }
 
-        Find.LetterStack.ReceiveLetter("Axle_ArrivedToAttack".Translate(), letterText, LetterDefOf.NeutralEvent, vehicle,
-            settlement.Faction);
+        Find.LetterStack.ReceiveLetter("Axle_ArrivedToAttack".Translate(), letterText, LetterDefOf.NeutralEvent,
+            vehicle, settlement.Faction);
         Find.GoodwillSituationManager.RecalculateAll(canSendHostilityChangedLetter: true);
 
         VehicleWorldTravel.Enter(vehicle, map);

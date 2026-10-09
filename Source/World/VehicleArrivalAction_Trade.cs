@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
@@ -6,9 +7,6 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// Trades with a settlement from the vehicle's cargo bay.
-/// </summary>
 /// <remarks>
 /// Vanilla only offers world-map trade with a settlement that has no map, which is the same case here; the
 /// conditions are vanilla's own, with our crew's best speaker standing in for a caravan's negotiator.
@@ -18,6 +16,7 @@ public class VehicleArrivalAction_Trade : VehicleArrivalAction {
     /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
+    [UsedImplicitly]
     public VehicleArrivalAction_Trade() { }
 
     public VehicleArrivalAction_Trade(Settlement settlement) {
@@ -57,9 +56,9 @@ public class VehicleArrivalAction_Trade : VehicleArrivalAction {
     }
 
     private static FloatMenuAcceptanceReport CanTradeWith(Vehicle vehicle, Settlement settlement) {
-        if (!settlement.Spawned || settlement.HasMap || settlement.Faction == null
-            || settlement.Faction == Faction.OfPlayer || settlement.Faction.def.permanentEnemy
-            || settlement.Faction.HostileTo(Faction.OfPlayer) || !settlement.CanTradeNow) {
+        if (!settlement.Spawned || settlement.HasMap || settlement.Faction == null ||
+            settlement.Faction == Faction.OfPlayer || settlement.Faction.def.permanentEnemy ||
+            settlement.Faction.HostileTo(Faction.OfPlayer) || !settlement.CanTradeNow) {
             return false;
         }
 

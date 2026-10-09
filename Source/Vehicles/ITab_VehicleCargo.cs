@@ -5,7 +5,7 @@ using Verse;
 
 namespace Axle.Vehicles;
 
-/// <summary>What is aboard a vehicle on a map. Both this and the world map's tab draw the same panel.</summary>
+/// <summary>What is aboard a vehicle on a map; the world map's tab draws the same panel.</summary>
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
 public class ITab_VehicleCargo : ITab {

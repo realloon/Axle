@@ -6,10 +6,8 @@ using Axle.Pathing;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// Executes a planned action sequence for one vehicle. It owns the continuous pose (a float position
-/// and heading in degrees, 0 = north) and replays exactly the actions the planner emitted — turn one
-/// orientation step, or drive one cell forward or backward — so it never invents motion of its own.
-/// Grid registration follows the integer cell the pose sits in.
+/// Executes a planned action sequence for one vehicle. It owns the continuous pose and replays exactly
+/// the actions the planner emitted, so it never invents motion of its own.
 /// </summary>
 public class VehiclePathFollower : IExposable {
     /// <summary>Do not let our body overlap <see cref="other"/> near <see cref="crossing"/>.</summary>
@@ -49,6 +47,7 @@ public class VehiclePathFollower : IExposable {
     /// speed, because turning on the spot and reversing in move at nothing like the configured speed.
     /// </summary>
     public float Speed { get; private set; }
+
     public IReadOnlyList<IntVec3> Path => cells;
 
     public void AddHold(Hold hold) {
@@ -151,8 +150,7 @@ public class VehiclePathFollower : IExposable {
             return;
         }
 
-        // Parking is just a plan to a pose: reach the spot facing the chosen orientation. The planner
-        // decides how to get there (drive or reverse in, line up outside, turn on the spot).
+        // Parking is just a plan to a pose: reach the spot facing the chosen orientation.
         var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
         parkBucket = (parkBucket % buckets + buckets) % buckets;
 

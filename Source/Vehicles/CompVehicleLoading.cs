@@ -8,24 +8,16 @@ namespace Axle.Vehicles;
 
 /// <summary>The loading order surface: one gizmo that opens the load dialog.</summary>
 /// <remarks>
-/// StaticConstructorOnStartup because of the static textures below, exactly as vanilla's CompTransporter
-/// declares it: assets cannot be loaded off the main thread.
+/// StaticConstructorOnStartup because of the static textures below: assets cannot be loaded off the main thread.
 /// </remarks>
 [StaticConstructorOnStartup]
 public class CompVehicleLoading : ThingComp {
-    /// <summary>Vanilla's "load" command icon, so the gizmo reads like a transporter's.</summary>
     private static readonly Texture2D LoadCommandTex = ContentFinder<Texture2D>.Get("UI/Commands/LoadTransporter");
 
-    /// <summary>
-    /// Vanilla's cancel texture: this really is a cancel, which stops the loading and leaves everything
-    /// already aboard in place. Deliberately not reused for unloading.
-    /// </summary>
+    /// <summary>Stops the load and leaves everything already aboard in place; not reused for unloading.</summary>
     private static readonly Texture2D CancelLoadTex = ContentFinder<Texture2D>.Get("UI/Designators/Cancel");
 
-    /// <summary>
-    /// Vanilla's "eject the contents" icon. Deliberately not the cancel texture above, which vanilla reuses
-    /// for unloading a transporter: a cancel glyph says "stop", not "take the goods out".
-    /// </summary>
+    /// <summary>Deliberately not the cancel texture above: a cancel glyph says "stop", not "take the goods out".</summary>
     private static readonly Texture2D UnloadCommandTex =
         ContentFinder<Texture2D>.Get("UI/Icons/EjectContentFromAtomizer");
 
@@ -54,8 +46,7 @@ public class CompVehicleLoading : ThingComp {
             };
         }
 
-        // Same offer vanilla's atomizer makes: put the goods on the ground beside the vehicle. Uses the
-        // bay's own ejection, so it shares the crew's exit path.
+        // Vanilla's atomizer equivalent: eject beside the vehicle via the bay's own ejection.
         var cargoBay = cargo.Bay(CargoBayKind.Cargo);
         if (cargoBay is not { Count: > 0 }) yield break;
 
