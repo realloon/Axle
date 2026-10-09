@@ -65,20 +65,20 @@
               <li>
                 <verbIndex>1</verbIndex>
                 <muzzleOffsets>
-                  <li>(-0.5, 0.5)</li>
+                  <li>(-0.75, 0.75)</li>
                 </muzzleOffsets>
-                <burstCooldown>6</burstCooldown>
-                <arcMin>-30</arcMin>
-                <arcMax>30</arcMax>
+                <burstCooldown>3.5</burstCooldown>
+                <arcMin>-15</arcMin>
+                <arcMax>15</arcMax>
               </li>
               <li>
                 <verbIndex>2</verbIndex>
                 <muzzleOffsets>
-                  <li>(0.5, 0.5)</li>
+                  <li>(0.75, 0.75)</li>
                 </muzzleOffsets>
-                <burstCooldown>6</burstCooldown>
-                <arcMin>-30</arcMin>
-                <arcMax>30</arcMax>
+                <burstCooldown>3.5</burstCooldown>
+                <arcMin>-15</arcMin>
+                <arcMax>15</arcMax>
               </li>
             </weapons>
           </li>
@@ -126,26 +126,28 @@
         <muzzleFlashScale>9</muzzleFlashScale>
       </li>
       <li>
-        <label>left missile launcher</label>
+        <label>left grenade launcher</label>
         <verbClass>Axle.Vehicles.Verb_VehicleWeapon</verbClass>
-        <defaultProjectile>Axle_VehicleMissile</defaultProjectile>
+        <defaultProjectile>Axle_VehicleShell</defaultProjectile>
         <forcedMissRadius>1.9</forcedMissRadius>
-        <warmupTime>1.5</warmupTime>
-        <range>24</range>
+        <warmupTime>3.5</warmupTime>
+        <range>23.9</range>
         <burstShotCount>1</burstShotCount>
-        <soundCast>GunShotA</soundCast>
-        <muzzleFlashScale>9</muzzleFlashScale>
+        <soundCast>Shot_IncendiaryLauncher</soundCast>
+        <soundCastTail>GunTail_Medium</soundCastTail>
+        <muzzleFlashScale>14</muzzleFlashScale>
       </li>
       <li>
-        <label>right missile launcher</label>
+        <label>right grenade launcher</label>
         <verbClass>Axle.Vehicles.Verb_VehicleWeapon</verbClass>
-        <defaultProjectile>Axle_VehicleMissile</defaultProjectile>
+        <defaultProjectile>Axle_VehicleShell</defaultProjectile>
         <forcedMissRadius>1.9</forcedMissRadius>
-        <warmupTime>1.5</warmupTime>
-        <range>24</range>
+        <warmupTime>3.5</warmupTime>
+        <range>23.9</range>
         <burstShotCount>1</burstShotCount>
-        <soundCast>GunShotA</soundCast>
-        <muzzleFlashScale>9</muzzleFlashScale>
+        <soundCast>Shot_IncendiaryLauncher</soundCast>
+        <soundCastTail>GunTail_Medium</soundCastTail>
+        <muzzleFlashScale>14</muzzleFlashScale>
       </li>
     </verbs>
     <modExtensions>
@@ -175,23 +177,22 @@
       <speed>70</speed>
     </projectile>
   </ThingDef>
-  <!-- Standing in for a missile: the frag grenade's own effect, on our projectile so it leaves the barrel. -->
-  <ThingDef ParentName="BaseFragGrenadeProjectile">
-    <defName>Axle_VehicleMissile</defName>
-    <label>vehicle missile</label>
+  <!-- A grenade launcher's shell: the launcher's flat, fast flight, with a fragmentation charge in it. -->
+  <ThingDef ParentName="BaseBullet">
+    <defName>Axle_VehicleShell</defName>
+    <label>vehicle shell</label>
     <thingClass>Axle.Vehicles.Projectile_VehicleExplosive</thingClass>
     <graphicData>
-      <shaderType>Transparent</shaderType>
-      <texPath>Things/Projectile/Grenade</texPath>
+      <shaderType>TransparentPostLight</shaderType>
+      <texPath>Things/Projectile/LauncherShot</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <projectile>
-      <speed>12</speed>
-      <arcHeightFactor>2</arcHeightFactor>
-      <shadowSize>0.4</shadowSize>
-      <explosionRadius>1.9</explosionRadius>
+      <speed>40</speed>
       <damageDef>Bomb</damageDef>
-      <explosionDelay>100</explosionDelay>
+      <explosionRadius>1.9</explosionRadius>
+      <arcHeightFactor>0.2</arcHeightFactor>
+      <shadowSize>0.6</shadowSize>
     </projectile>
     <tickerType>Normal</tickerType>
     <useHitPoints>False</useHitPoints>
