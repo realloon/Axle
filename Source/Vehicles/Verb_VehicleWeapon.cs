@@ -24,10 +24,18 @@ public class Verb_VehicleWeapon : Verb_Shoot {
     }
 
     protected override bool TryCastShot() {
-        if (station != null && caster is Vehicle vehicle) {
+        var vehicle = caster as Vehicle;
+        if (station != null && vehicle != null) {
             vehicle.pendingMuzzle = station.MuzzleFrom(vehicle);
+            vehicle.pendingAccuracy = station.props.accuracy;
         }
 
-        return base.TryCastShot();
+        var fired = base.TryCastShot();
+
+        if (vehicle != null) {
+            vehicle.pendingAccuracy = -1f;
+        }
+
+        return fired;
     }
 }

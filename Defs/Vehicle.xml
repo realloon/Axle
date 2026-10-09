@@ -58,6 +58,7 @@
                   <li>(0.15, 1.35)</li>
                   <li>(-0.15, 1.35)</li>
                 </muzzleOffsets>
+                <accuracy>0.96</accuracy>
                 <burstCooldown>2</burstCooldown>
               </li>
               <!-- The missile launchers are drawn on the turret's sprite, so they declare only where they fire
@@ -67,6 +68,7 @@
                 <muzzleOffsets>
                   <li>(-0.75, 0.75)</li>
                 </muzzleOffsets>
+                <accuracy>0.85</accuracy>
                 <burstCooldown>3.5</burstCooldown>
                 <arcMin>-15</arcMin>
                 <arcMax>15</arcMax>
@@ -76,6 +78,7 @@
                 <muzzleOffsets>
                   <li>(0.75, 0.75)</li>
                 </muzzleOffsets>
+                <accuracy>0.85</accuracy>
                 <burstCooldown>3.5</burstCooldown>
                 <arcMin>-15</arcMin>
                 <arcMax>15</arcMax>
@@ -96,10 +99,7 @@
       <MaxHitPoints>600</MaxHitPoints>
       <MarketValue>1000</MarketValue>
       <Mass>200</Mass>
-      <AccuracyTouch>0.65</AccuracyTouch>
-      <AccuracyShort>0.65</AccuracyShort>
-      <AccuracyMedium>0.55</AccuracyMedium>
-      <AccuracyLong>0.40</AccuracyLong>
+
     </statBases>
     <!-- The menu icon is not the plain east sprite: vanilla fills a comp menu option's icon from the thing, and
          a body with no turret on it reads as a mistake. Composed from the same two textures, with the turret
@@ -110,8 +110,8 @@
       <graphicClass>Graphic_Multi</graphicClass>
       <drawSize>(5, 5)</drawSize>
     </graphicData>
-    <!-- The turret's gun. Same shape as a vanilla turret gun's verb; accuracy comes from the statBases above,
-         which is where a vanilla gun keeps it too. -->
+    <!-- The turret's gun. Same shape as a vanilla turret gun's verb. How accurately each weapon shoots is set
+         on the weapon itself, in its comp entry below. -->
     <verbs>
       <li>
         <label>twin autocannon</label>

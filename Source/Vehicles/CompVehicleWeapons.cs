@@ -577,6 +577,13 @@ public class VehicleWeaponProps {
     [UsedImplicitly]
     public List<Vector2> muzzleOffsets = [];
 
+    /// <summary>
+    /// What this weapon's shots are judged by, as the accuracy stat a vanilla turret carries. Negative leaves it
+    /// to the vehicle's own, and a vehicle without one shoots perfectly, so it is worth setting.
+    /// </summary>
+    [UsedImplicitly]
+    public float accuracy = -1f;
+
     /// <summary>Seconds to wait after a burst before firing again.</summary>
     [UsedImplicitly]
     public float burstCooldown = 2f;

@@ -37,6 +37,14 @@ public class Vehicle : ThingWithComps, IRenameable {
     /// leaves from. Cleared as soon as it is used, so nothing else ever sees it.</summary>
     public Vector3? pendingMuzzle;
 
+    /// <summary>
+    /// Set by a weapon's verb while it fires, so that the accuracy the shot is judged by is the weapon's own.
+    /// Vanilla reads a single accuracy stat off the caster - a building's, which a vehicle only has one of - and
+    /// this is the one shot for which it should answer with the weapon's. Negative means "the vehicle's own".
+    /// </summary>
+    public float pendingAccuracy = -1f;
+
+
     private const float RotSwitchHysteresis = 6f;
 
     public Vehicle() {
