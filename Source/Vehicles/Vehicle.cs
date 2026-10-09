@@ -56,7 +56,9 @@ public class Vehicle : ThingWithComps, IRenameable {
     public override Vector3 DrawPos {
         get {
             var p = follower.DrawPosition;
-            return new Vector3(p.x, AltitudeLayer.BuildingOnTop.AltitudeFor(), p.z);
+            // Above AltitudeLayer.Item: ground items and scatter are drawn at that height, and a building-level
+            // vehicle would be hidden by them.
+            return new Vector3(p.x, AltitudeLayer.ItemImportant.AltitudeFor(), p.z);
         }
     }
 
