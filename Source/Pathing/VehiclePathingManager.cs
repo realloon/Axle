@@ -3,7 +3,9 @@ using JetBrains.Annotations;
 using Unity.Collections;
 using UnityEngine;
 using Verse;
+using Verse.AI;
 using Waylith.Jobs;
+using Waylith.Profiling;
 using Axle.Vehicles;
 
 namespace Axle.Pathing;
@@ -23,11 +25,11 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     private readonly List<IntVec3> footprintScratch = [];
     private readonly HashSet<int> claimScratch = [];
     private readonly HashSet<int> otherScratch = [];
-    private readonly PathScratch asyncScratch = new(map.cellIndices.NumGridCells, SearchBuckets);
     private readonly List<IntVec3> dirtyCells = [];
     private readonly HashSet<IntVec3> dirtyCellSet = [];
     private readonly List<Vehicle> vehicles = [];
     private readonly List<int> occupiedCells = [];
+    private readonly List<int> occupiedPivotCells = [];
     private readonly Dictionary<Vehicle, ParkClaim> claims = new();
     private readonly Dictionary<Vehicle, ParkedFootprint> parked = new();
 
@@ -46,18 +48,17 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     private const int FullRebuildThreshold = 1024;
     private const float MinArcRadius = 0.8f;
 
-    /// <summary>
-    /// How far a parked vehicle's heading may drift before its footprint is rebuilt, in degrees. The footprint is
-    /// only read through cell rounding, so a hundredth of a degree cannot change it, but an exact comparison
-    /// against a heading that is interpolated every tick would rebuild it - and its blockers - for nothing.
-    /// </summary>
+    /// <summary>Ignore sub-0.01 deg float drift when checking whether a parked footprint needs rebuilding.</summary>
     private const float HeadingTolerance = 0.01f;
 
-    private readonly int[] costSnapshot = new int[map.cellIndices.NumGridCells];
-    private readonly int[] fenceSnapshot = new int[map.cellIndices.NumGridCells];
-    private readonly byte[] occupied = new byte[map.cellIndices.NumGridCells];
-    private readonly byte[] parkedCount = new byte[map.cellIndices.NumGridCells];
-    private readonly byte[] parkedSnapshot = new byte[map.cellIndices.NumGridCells];
+    private PathScratch? asyncScratch;
+    private int[] costSnapshot = [];
+    private int[] fenceSnapshot = [];
+    private byte[] occupied = [];
+    private byte[] occupiedPivot = [];
+    private byte[] parkedCount = [];
+    private byte[] parkedSnapshot = [];
+    private bool initialized;
     private bool snapshotsReady;
     private int activeHandle;
     private PathRequest activeRequest;
@@ -66,13 +67,44 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     public long TerrainRevision { get; private set; }
 
-    /// <summary>Bumps whenever the stopped-vehicle layer changes, so followers only re-check when it matters.</summary>
     public int ParkedRevision { get; private set; }
 
     private static ThingDef ParkedBlockerDef =>
         field ??= DefDatabase<ThingDef>.GetNamed("Axle_ParkedBlocker");
 
+    /// <summary>
+    /// Allocates buffers and subscribes to map events on first vehicle use so vehicle-free maps cost nothing.
+    /// </summary>
+    private void EnsureInitialized() {
+        if (!initialized) {
+            var numCells = map.cellIndices.NumGridCells;
+            asyncScratch = new PathScratch(numCells, SearchBuckets);
+            costSnapshot = new int[numCells];
+            fenceSnapshot = new int[numCells];
+            occupied = new byte[numCells];
+            occupiedPivot = new byte[numCells];
+            parkedCount = new byte[numCells];
+            parkedSnapshot = new byte[numCells];
+            initialized = true;
+        }
+
+        SubscribeEvents();
+    }
+
+    private void SubscribeEvents() {
+        if (subscribed || map.events == null) return;
+
+        map.events.PathCostRecalculate += OnCellChanged;
+        map.events.BuildingSpawned += OnBuildingChanged;
+        map.events.BuildingDespawned += OnBuildingChanged;
+        subscribed = true;
+    }
+
     public override void FinalizeInit() {
+        if (!initialized && vehicles.Count == 0 && grids.Count == 0) return;
+
+        EnsureInitialized();
+
         // Populate the parked layer (and its blockers) before baking, so stopped vehicles are not
         // baked into the terrain grids as permanent walls.
         SyncParked();
@@ -83,13 +115,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         foreach (var grid in grids.Values) {
             grid.Rebuild(map.Size.x, map.Size.z, costSnapshot, fenceSnapshot, parkedCount);
         }
-
-        if (subscribed || map.events == null) return;
-
-        map.events.PathCostRecalculate += OnCellChanged;
-        map.events.BuildingSpawned += OnBuildingChanged;
-        map.events.BuildingDespawned += OnBuildingChanged;
-        subscribed = true;
     }
 
     private void OnCellChanged(IntVec3 cell) => MarkDirty(cell);
@@ -113,6 +138,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     public void Precache(ThingDef def, VehicleProperties props) => EnsureGrid(def, props);
 
     public void Register(Vehicle vehicle) {
+        EnsureInitialized();
         if (!vehicles.Contains(vehicle)) {
             vehicles.Add(vehicle);
         }
@@ -122,18 +148,16 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         vehicles.Remove(vehicle);
 
         if (parked.TryGetValue(vehicle, out var footprint)) {
-            Unmark(footprint);
+            if (initialized) {
+                Unmark(footprint);
+            }
+
             parked.Remove(vehicle);
         }
 
         DespawnBlockers(vehicle);
     }
 
-    /// <summary>
-    /// Whether <paramref name="vehicle"/> may take the spot at <paramref name="cell"/> facing
-    /// <paramref name="bucket"/>: fit the static world, not overlap a moving vehicle, and not
-    /// collide with a spot another vehicle already claimed.
-    /// </summary>
     public bool CanPark(Vehicle vehicle, IntVec3 cell, int bucket) {
         if (!CanFit(vehicle, cell, bucket)) return false;
 
@@ -262,16 +286,22 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return true;
     }
 
-    /// <summary>
-    /// Copies the parked layer into <paramref name="target"/> for a path job, never including the
-    /// requester, so a route can treat stopped vehicles as obstacles.
-    /// </summary>
-    private void BuildOccupied(Vehicle exclude, byte[] target, List<int> touched) {
-        foreach (var idx in CollectionsMarshal.AsSpan(touched)) {
-            target[idx] = 0;
+    private void BuildOccupied(Vehicle exclude, VehicleNavigationGrid grid) {
+        foreach (var idx in CollectionsMarshal.AsSpan(occupiedCells)) {
+            occupied[idx] = 0;
         }
 
-        touched.Clear();
+        occupiedCells.Clear();
+
+        foreach (var idx in CollectionsMarshal.AsSpan(occupiedPivotCells)) {
+            occupiedPivot[idx] = 0;
+        }
+
+        occupiedPivotCells.Clear();
+
+        var sizeX = map.Size.x;
+        var sizeZ = map.Size.z;
+        var pivotOffsets = grid.pivotOffsets;
 
         foreach (var (key, footprint) in parked) {
             if (key == exclude) continue;
@@ -280,14 +310,25 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
                 var c = footprint.cell + offset;
                 if (!c.InBounds(map)) continue;
                 var idx = map.cellIndices.CellToIndex(c);
-                if (target[idx] != 0) continue;
-                target[idx] = 1;
-                touched.Add(idx);
+                if (occupied[idx] != 0) continue;
+                occupied[idx] = 1;
+                occupiedCells.Add(idx);
+
+                foreach (var po in pivotOffsets) {
+                    var ax = c.x - po.X;
+                    var az = c.z - po.Z;
+                    if ((uint)ax >= (uint)sizeX || (uint)az >= (uint)sizeZ) continue;
+                    var aIdx = ax + az * sizeX;
+                    if (occupiedPivot[aIdx] != 0) continue;
+                    occupiedPivot[aIdx] = 1;
+                    occupiedPivotCells.Add(aIdx);
+                }
             }
         }
     }
 
     public void RequestPath(VehiclePathFollower follower, Vehicle vehicle, IntVec3 goal, int goalHeading = -1) {
+        EnsureInitialized();
         var request = new PathRequest {
             follower = follower,
             vehicle = vehicle,
@@ -306,20 +347,24 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     }
 
     public override void MapComponentTick() {
-        SyncParked();
+        if (!initialized) return;
 
-        if (hasActive && WaylithJobRuntime.IsCompleted(activeHandle)) {
-            WaylithJobRuntime.Complete(activeHandle);
-            DeliverActive();
-            hasActive = false;
-        }
+        using (FrameProfiler.Scope("Axle.Pathing.Tick")) {
+            SyncParked();
 
-        if (dirtyCells.Count > 0 && !hasActive) {
-            FlushDirty();
-        }
+            if (hasActive && WaylithJobRuntime.IsCompleted(activeHandle)) {
+                WaylithJobRuntime.Complete(activeHandle);
+                DeliverActive();
+                hasActive = false;
+            }
 
-        while (!hasActive && pending.Count > 0) {
-            StartNext();
+            if (dirtyCells.Count > 0 && !hasActive) {
+                FlushDirty();
+            }
+
+            while (!hasActive && pending.Count > 0) {
+                StartNext();
+            }
         }
     }
 
@@ -353,12 +398,19 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         pending.RemoveAt(0);
         var vehicle = request.vehicle;
         if (vehicle is not { Spawned: true } || vehicle.Map != map) return;
+        if (!request.follower.MatchesPending(request.goal)) return;
+
+        var startCell = vehicle.Position;
+        if (!CanRegionReach(vehicle, startCell, request.goal)) {
+            deliveredSteps.Clear();
+            request.follower.OnPlanFound(request.goal, deliveredSteps, found: false, TerrainRevision, ParkedRevision);
+            return;
+        }
 
         var grid = EnsureGrid(vehicle.def, vehicle.props);
-        BuildOccupied(vehicle, occupied, occupiedCells);
+        BuildOccupied(vehicle, grid);
         parkedCount.AsSpan().CopyTo(parkedSnapshot);
-        var generation = asyncScratch.NextGeneration();
-        var startCell = vehicle.Position;
+        var generation = asyncScratch!.NextGeneration();
         var startPos = request.follower.Position;
         var startHeading = request.follower.Heading;
         var startBucket = HeadingToBucket(startHeading, grid.buckets);
@@ -385,6 +437,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             costSnapshot,
             fenceSnapshot,
             occupied,
+            occupiedPivot,
             parkedSnapshot,
             occupiedCells.Count > 0,
             map.Size.x,
@@ -412,13 +465,50 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         hasActive = true;
     }
 
+    /// <summary>
+    /// O(1) vanilla region-graph pre-check: rejects goals in sealed rooms or unreachable islands
+    /// immediately before scheduling the full vehicle A* search.
+    /// </summary>
+    private bool CanRegionReach(Vehicle vehicle, IntVec3 startCell, IntVec3 goal) {
+        if (!goal.InBounds(map)) return false;
+        if (startCell == goal) return true;
+
+        var isParked = parked.TryGetValue(vehicle, out var own) && own.cells.Count > 0;
+        if (isParked && Owns(own!, goal)) return true;
+
+        var reachability = map.reachability;
+        if (reachability == null) return true;
+
+        var parms = TraverseParms.For(TraverseMode.PassDoors);
+        if (!isParked) {
+            return !startCell.Walkable(map) || reachability.CanReach(startCell, goal, PathEndMode.OnCell, parms);
+        }
+
+        // Parked vehicles spawn impassable Axle_ParkedBlocker walls on their footprint, so startCell has no Region.
+        // Test reachability from any walkable cell on the 1-cell border ring around the parked footprint.
+        otherScratch.Clear();
+        foreach (var offset in CollectionsMarshal.AsSpan(own!.cells)) {
+            var c = own.cell + offset;
+            foreach (var dir in GenAdj.CardinalDirections) {
+                var n = c + dir;
+                if (!n.InBounds(map)) continue;
+                var idx = map.cellIndices.CellToIndex(n);
+                if (!otherScratch.Add(idx)) continue;
+                if (Owns(own, n) || !n.Walkable(map)) continue;
+                if (reachability.CanReach(n, goal, PathEndMode.OnCell, parms)) return true;
+            }
+        }
+
+        return false;
+    }
+
     private void DeliverActive() {
         if (!activeRequest.follower.MatchesPending(activeRequest.goal)) {
             activeRequest = default;
             return;
         }
 
-        var length = asyncScratch.outLength;
+        var length = asyncScratch!.outLength;
         var found = length >= 0;
         deliveredSteps.Clear();
 
@@ -467,66 +557,67 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     /// </summary>
     private void EmitSteps(Vehicle vehicle, Vector2 startPos, float curHeading, bool continuedArc,
         IntVec3 goalCell, int goalHeading, ReadOnlySpan<RawLeg> legs, List<VehicleStep> steps) {
-        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
-        var bucketStep = 360f / buckets;
-        var livePos = continuedArc
-            ? startPos
-            : new Vector2(vehicle.follower.Position.x, vehicle.follower.Position.z);
-        var curPos = startPos;
+        using (FrameProfiler.Scope("Axle.Pathing.EmitSteps")) {
+            var buckets = Math.Max(1, vehicle.props.orientationBuckets);
+            var bucketStep = 360f / buckets;
+            var livePos = continuedArc
+                ? startPos
+                : new Vector2(vehicle.follower.Position.x, vehicle.follower.Position.z);
+            var curPos = startPos;
 
-        for (var k = 0; k < legs.Length; k++) {
-            var leg = legs[k];
-            var legStart = k == 0 ? startPos : CellCenter(map.cellIndices.IndexToCell(legs[k - 1].EndCell));
-            var legEnd = CellCenter(map.cellIndices.IndexToCell(leg.EndCell));
-            var legHeading = LegHeading(legStart, legEnd, leg.Reverse);
+            for (var k = 0; k < legs.Length; k++) {
+                var leg = legs[k];
+                var legStart = k == 0 ? startPos : CellCenter(map.cellIndices.IndexToCell(legs[k - 1].EndCell));
+                var legEnd = CellCenter(map.cellIndices.IndexToCell(leg.EndCell));
+                var legHeading = LegHeading(legStart, legEnd, leg.Reverse);
 
-            // Try rounding the corner between leg k and leg k+1 into a smooth circular arc.
-            if (k < legs.Length - 1 && !leg.Reverse && !legs[k + 1].Reverse && leg.EndIsHub) {
-                var nextEnd = CellCenter(map.cellIndices.IndexToCell(legs[k + 1].EndCell));
-                var nextHeading = LegHeading(legEnd, nextEnd, false);
-                var deltaDeg = Mathf.DeltaAngle(legHeading, nextHeading);
+                if (k < legs.Length - 1 && !leg.Reverse && !legs[k + 1].Reverse && leg.EndIsHub) {
+                    var nextEnd = CellCenter(map.cellIndices.IndexToCell(legs[k + 1].EndCell));
+                    var nextHeading = LegHeading(legEnd, nextEnd, false);
+                    var deltaDeg = Mathf.DeltaAngle(legHeading, nextHeading);
 
-                if (MathF.Abs(deltaDeg) is >= 2f and <= 155f) {
-                    var availIn = Vector2.Distance(curPos, legEnd);
-                    var availOut = k + 1 < legs.Length - 1
-                        ? Vector2.Distance(legEnd, nextEnd) * 0.5f
-                        : Vector2.Distance(legEnd, nextEnd);
+                    if (MathF.Abs(deltaDeg) is >= 2f and <= 155f) {
+                        var availIn = Vector2.Distance(curPos, legEnd);
+                        var availOut = k + 1 < legs.Length - 1
+                            ? Vector2.Distance(legEnd, nextEnd) * 0.5f
+                            : Vector2.Distance(legEnd, nextEnd);
 
-                    if (TryBuildFillet(vehicle, legEnd, legHeading, nextHeading, deltaDeg, availIn, availOut,
-                            out var t1, out var arc)) {
-                        EmitRotateIfNeeded(vehicle, curPos, ref curHeading, legHeading, steps);
+                        if (TryBuildFillet(vehicle, legEnd, legHeading, nextHeading, deltaDeg, availIn, availOut,
+                                out var t1, out var arc)) {
+                            EmitRotateIfNeeded(vehicle, curPos, ref curHeading, legHeading, steps);
 
-                        var leadDist = k == 0 ? Vector2.Distance(livePos, t1) : Vector2.Distance(curPos, t1);
-                        if (leadDist > 0.05f) {
-                            steps.Add(VehicleStep.Drive(t1, legHeading));
+                            var leadDist = k == 0 ? Vector2.Distance(livePos, t1) : Vector2.Distance(curPos, t1);
+                            if (leadDist > 0.05f) {
+                                steps.Add(VehicleStep.Drive(t1, legHeading));
+                            }
+
+                            steps.Add(arc);
+                            curPos = arc.Target;
+                            curHeading = nextHeading;
+                            continue;
                         }
-
-                        steps.Add(arc);
-                        curPos = arc.Target;
-                        curHeading = nextHeading;
-                        continue;
                     }
+                }
+
+                EmitRotateIfNeeded(vehicle, curPos, ref curHeading, legHeading, steps);
+
+                var moveDist = k == 0 ? Vector2.Distance(livePos, legEnd) : Vector2.Distance(curPos, legEnd);
+                if (moveDist > 0.01f) {
+                    steps.Add(leg.Reverse
+                        ? VehicleStep.Reverse(legEnd, legHeading)
+                        : VehicleStep.Drive(legEnd, legHeading));
+                    curPos = legEnd;
                 }
             }
 
-            EmitRotateIfNeeded(vehicle, curPos, ref curHeading, legHeading, steps);
-
-            var moveDist = k == 0 ? Vector2.Distance(livePos, legEnd) : Vector2.Distance(curPos, legEnd);
-            if (moveDist > 0.01f) {
-                steps.Add(leg.Reverse
-                    ? VehicleStep.Reverse(legEnd, legHeading)
-                    : VehicleStep.Drive(legEnd, legHeading));
-                curPos = legEnd;
+            // Always settle onto an 8-way resting pose (explicit park heading, or nearest valid bucket for moves)
+            // so stopped footprints and cover cells stay predictable for players and pawns.
+            var finalAngle = goalHeading >= 0
+                ? goalHeading * bucketStep
+                : HeadingToBucket(curHeading, buckets) * bucketStep;
+            if (MathF.Abs(Mathf.DeltaAngle(curHeading, finalAngle)) > 0.5f && IsPivotFree(vehicle, goalCell)) {
+                steps.Add(VehicleStep.Rotate(curPos, finalAngle));
             }
-        }
-
-        // Always settle onto an 8-way resting pose (explicit park heading, or nearest valid bucket for moves)
-        // so stopped footprints and cover cells stay predictable for players and pawns.
-        var finalAngle = goalHeading >= 0
-            ? goalHeading * bucketStep
-            : HeadingToBucket(curHeading, buckets) * bucketStep;
-        if (MathF.Abs(Mathf.DeltaAngle(curHeading, finalAngle)) > 0.5f && IsPivotFree(vehicle, goalCell)) {
-            steps.Add(VehicleStep.Rotate(curPos, finalAngle));
         }
     }
 
@@ -590,6 +681,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     }
 
     private VehicleNavigationGrid EnsureGrid(ThingDef def, VehicleProperties props) {
+        EnsureInitialized();
         if (grids.TryGetValue(def, out var grid)) {
             return grid;
         }
@@ -618,10 +710,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         snapshotsReady = true;
     }
 
-    /// <summary>
-    /// True when the cell's full pivot envelope (21 cells for a 3x5 hull) is clear of both static
-    /// obstacles and other parked vehicles. This is the single invariant governing in-place turns.
-    /// </summary>
     public bool IsPivotFree(Vehicle vehicle, IntVec3 cell) {
         if (!cell.InBounds(map)) return false;
         if (!grids.TryGetValue(vehicle.def, out var grid)) return true;
@@ -636,10 +724,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return true;
     }
 
-    /// <summary>
-    /// True if the body at <paramref name="cell"/> facing <paramref name="bucket"/> fits the static
-    /// world. Impassable terrain and stopped vehicles both count; the latter are walls.
-    /// </summary>
     private bool CanFit(Vehicle vehicle, IntVec3 cell, int bucket) {
         if (!cell.InBounds(map)) return false;
 
@@ -651,7 +735,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             if (grid.blocked[map.cellIndices.CellToIndex(cell) * n + bucket] != 0) return false;
         }
 
-        // Parked vehicles act as walls: the footprint must not cover one.
         footprintScratch.Clear();
         OrientedFootprint(vehicle.def.size, bucket * (360f / buckets), footprintScratch);
         foreach (var offset in CollectionsMarshal.AsSpan(footprintScratch)) {
@@ -672,11 +755,10 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     }
 
     /// <summary>
-    /// Whether <paramref name="cell"/> is covered by a parked vehicle other than <paramref name="exclude"/>.
-    /// Parked vehicles never overlap each other, so skipping the requester's own footprint is safe.
+    /// Parked vehicles never overlap each other, so skipping <paramref name="exclude"/>'s own footprint is safe.
     /// </summary>
     private bool ParkedAt(Vehicle exclude, IntVec3 cell) {
-        if (!cell.InBounds(map)) return false;
+        if (!initialized || !cell.InBounds(map)) return false;
         if (parkedCount[map.cellIndices.CellToIndex(cell)] == 0) return false;
 
         return !parked.TryGetValue(exclude, out var own) || !Owns(own, cell);
@@ -816,10 +898,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         }
     }
 
-    /// <summary>
-    /// Fills the cell offsets a body of <paramref name="size"/> covers when centered on a cell at
-    /// <paramref name="heading"/>, using the same inset OBB model as the navigation grid.
-    /// </summary>
     private static void OrientedFootprint(IntVec2 size, float heading, List<IntVec3> into) {
         var halfW = size.x * 0.5f - VehicleNavigationGrid.BodyInset;
         var halfH = size.z * 0.5f - VehicleNavigationGrid.BodyInset;
@@ -842,10 +920,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return (b % buckets + buckets) % buckets;
     }
 
-    /// <summary>
-    /// True when the body travels straight from <paramref name="from"/> to <paramref name="to"/> facing
-    /// <paramref name="heading"/> without covering impassable terrain or another parked vehicle.
-    /// </summary>
     public bool ValidateDrive(Vehicle vehicle, Vector2 from, Vector2 to, float heading) {
         var dx = to.x - from.x;
         var dz = to.y - from.y;
@@ -860,7 +934,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return true;
     }
 
-    /// <summary>True when every sampled OBB pose along the remaining circular arc clears terrain and parked vehicles.</summary>
     public bool ValidateArc(Vehicle vehicle, in VehicleStep arc, float startT = 0f) {
         var remaining = Math.Clamp(1f - startT, 0f, 1f);
         var arcLen = arc.ArcLength * remaining;
@@ -875,10 +948,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return true;
     }
 
-    /// <summary>
-    /// True when the body can pivot in place at <paramref name="cell"/>: governed strictly by the
-    /// fixed pivot-envelope rule (21 clear cells for 3x5).
-    /// </summary>
     public bool ValidateRotate(Vehicle vehicle, IntVec3 cell, float fromHeading, float toHeading) =>
         MathF.Abs(Mathf.DeltaAngle(fromHeading, toHeading)) < 0.01f || IsPivotFree(vehicle, cell);
 
@@ -913,9 +982,9 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         if (!cell.InBounds(map)) return false;
 
         var idx = map.cellIndices.CellToIndex(cell);
-        // A stopped vehicle's blocker reads as impassable in the perceived grid; for vehicle pathing
-        // that cell belongs to the parked layer (checked separately), not to the terrain.
-        if (parkedCount[idx] != 0) return true;
+        // A stopped vehicle's blocker reads as impassable in the path grid; vehicle pathing tracks it
+        // separately in the parked layer so a vehicle can ignore its own blockers.
+        if (initialized && parkedCount[idx] != 0) return true;
 
         return map.pathing.Normal.pathGrid.WalkableFast(idx) &&
                map.pathing.FenceBlocked.pathGrid.WalkableFast(idx);
@@ -940,8 +1009,17 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         dirtyCellSet.Clear();
         vehicles.Clear();
         occupiedCells.Clear();
+        occupiedPivotCells.Clear();
         claims.Clear();
         parked.Clear();
+        asyncScratch = null;
+        costSnapshot = [];
+        fenceSnapshot = [];
+        occupied = [];
+        occupiedPivot = [];
+        parkedCount = [];
+        parkedSnapshot = [];
+        initialized = false;
         snapshotsReady = false;
     }
 }
@@ -960,7 +1038,6 @@ public struct PathRequest {
 
 public readonly record struct ParkClaim(IntVec3 Cell, int Bucket);
 
-/// <summary>Cells a parked vehicle covered, so the parked layer can be updated when it moves off.</summary>
 public sealed class ParkedFootprint {
     public IntVec3 cell;
     public float heading;
