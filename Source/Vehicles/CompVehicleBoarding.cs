@@ -15,12 +15,12 @@ public class CompVehicleBoarding : ThingComp {
     public override IEnumerable<FloatMenuOption> CompFloatMenuOptions(Pawn selPawn) {
         var report = CanBoard(selPawn);
         yield return report.Accepted
-            ? new FloatMenuOption("Axle_Board".Translate(parent.Label), delegate { Board(selPawn); })
+            ? new FloatMenuOption("Axle_Board".Translate(parent.Label), () => Board(selPawn))
             : new FloatMenuOption("Axle_BoardRefused".Translate(parent.Label, report.Reason), null);
     }
 
     public override IEnumerable<FloatMenuOption> CompMultiSelectFloatMenuOptions(IEnumerable<Pawn> selPawns) {
-        var boarders = new List<Pawn>();
+        List<Pawn> boarders = [];
         string? refused = null;
         foreach (var pawn in selPawns) {
             var report = CanBoard(pawn);
@@ -37,7 +37,7 @@ public class CompVehicleBoarding : ThingComp {
             yield break;
         }
 
-        yield return new FloatMenuOption("Axle_Board".Translate(parent.Label), delegate {
+        yield return new FloatMenuOption("Axle_Board".Translate(parent.Label), () => {
             foreach (var pawn in boarders) {
                 // The menu is built now and clicked later, so the seat may be gone by now.
                 if (CanBoard(pawn).Accepted) {

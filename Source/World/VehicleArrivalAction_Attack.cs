@@ -18,7 +18,8 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
     private Settlement settlement = null!;
 
     [UsedImplicitly]
-    public VehicleArrivalAction_Attack() { }
+    public VehicleArrivalAction_Attack() {
+    }
 
     public VehicleArrivalAction_Attack(Settlement settlement) {
         this.settlement = settlement;
@@ -45,7 +46,7 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
 
     public override void Arrived(VehicleWorldObject vehicle) {
         if (!settlement.HasMap) {
-            LongEventHandler.QueueLongEvent(delegate { AttackNow(vehicle, settlement); },
+            LongEventHandler.QueueLongEvent(() => AttackNow(vehicle, settlement),
                 "GeneratingMapForNewEncounter", doAsynchronously: false, null);
             return;
         }

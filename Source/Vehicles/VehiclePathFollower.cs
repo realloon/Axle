@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using UnityEngine;
 using RimWorld;
 using Verse;
@@ -10,11 +11,8 @@ namespace Axle.Vehicles;
 /// the actions the planner emitted, so it never invents motion of its own.
 /// </summary>
 public class VehiclePathFollower : IExposable {
-    /// <summary>Do not let our body overlap <see cref="other"/> near <see cref="crossing"/>.</summary>
-    public readonly struct Hold(Vehicle other, Vector3 crossing) {
-        public readonly Vehicle other = other;
-        public readonly Vector3 crossing = crossing;
-    }
+    /// <summary>Do not let our body overlap <see cref="Other"/> near <see cref="Crossing"/>.</summary>
+    public readonly record struct Hold(Vehicle Other, Vector3 Crossing);
 
     private readonly List<byte> actions = [];
     private readonly List<IntVec3> cells = [];
@@ -74,16 +72,13 @@ public class VehiclePathFollower : IExposable {
 
             var tickMult = Find.TickManager != null ? Find.TickManager.TickRateMultiplier : 1f;
             var factor = 0.2f * RealTime.deltaTime * 60f * tickMult;
-            if (RealTime.deltaTime > 0.05f) {
-                factor = Mathf.Min(factor, 1f);
-            }
-
-            smoothedPos += (pos - smoothedPos) * Mathf.Clamp01(factor);
+            smoothedPos += (pos - smoothedPos) * Math.Clamp(factor, 0f, 1f);
             return smoothedPos;
         }
     }
 
-    public VehiclePathFollower() { }
+    public VehiclePathFollower() {
+    }
 
     public VehiclePathFollower(Vehicle vehicle) {
         this.vehicle = vehicle;
@@ -151,7 +146,7 @@ public class VehiclePathFollower : IExposable {
         }
 
         // Parking is just a plan to a pose: reach the spot facing the chosen orientation.
-        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
         parkBucket = (parkBucket % buckets + buckets) % buckets;
 
         holds.Clear();
@@ -195,7 +190,7 @@ public class VehiclePathFollower : IExposable {
         cells.AddRange(planCells);
         headings.AddRange(planHeadings);
         planStart = vehicle.Position;
-        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
         var bucketStep = 360f / buckets;
         bucket = Bucket(bucketStep, buckets);
 
@@ -204,7 +199,7 @@ public class VehiclePathFollower : IExposable {
         // approach to that bucket an explicit, validated action instead of silently rounding it away.
         if (actions.Count > 0 && actions[0] != VehicleAction.RotateTo) {
             var startAngle = bucket * bucketStep;
-            if (Mathf.Abs(Mathf.DeltaAngle(heading, startAngle)) > 0.5f) {
+            if (MathF.Abs(Mathf.DeltaAngle(heading, startAngle)) > 0.5f) {
                 var entryManager = vehicle.Map?.GetComponent<VehiclePathingManager>();
                 if (entryManager != null &&
                     entryManager.ValidateRotate(vehicle, vehicle.Position, heading, startAngle)) {
@@ -228,7 +223,7 @@ public class VehiclePathFollower : IExposable {
     }
 
     public void Tick(int delta) {
-        Speed = (pos - lastTickPos).magnitude * GenTicks.TicksPerRealSecond / Mathf.Max(1, delta);
+        Speed = (pos - lastTickPos).magnitude * GenTicks.TicksPerRealSecond / Math.Max(1, delta);
         lastTickPos = pos;
 
         if (!Moving || IsHeld() || ReplanIfBlocked()) return;
@@ -245,7 +240,7 @@ public class VehiclePathFollower : IExposable {
     }
 
     private void Rotate(float dt) {
-        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
         var step = 360f / buckets;
         float target;
         if (actions[PathIndex] == VehicleAction.RotateTo) {
@@ -259,14 +254,14 @@ public class VehiclePathFollower : IExposable {
 
         var delta = Mathf.DeltaAngle(heading, target);
         var maxTurn = vehicle.props.turnSpeed * dt;
-        if (Mathf.Abs(delta) <= Mathf.Max(maxTurn, 0.01f)) {
+        if (MathF.Abs(delta) <= MathF.Max(maxTurn, 0.01f)) {
             heading = Mathf.Repeat(target, 360f);
             bucket = Bucket(step, buckets);
             Advance();
             return;
         }
 
-        heading = Mathf.Repeat(heading + Mathf.Clamp(delta, -maxTurn, maxTurn), 360f);
+        heading = Mathf.Repeat(heading + Math.Clamp(delta, -maxTurn, maxTurn), 360f);
     }
 
     private void Drive(float dt) {
@@ -278,7 +273,7 @@ public class VehiclePathFollower : IExposable {
         if (dist <= step || dist < 0.0001f) {
             pos = new Vector3(actionTarget.x, 0f, actionTarget.z);
             if (actions[PathIndex] is VehicleAction.Forward or VehicleAction.Backward) {
-                var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+                var buckets = Math.Max(1, vehicle.props.orientationBuckets);
                 heading = Mathf.Repeat(bucket * (360f / buckets), 360f);
             }
 
@@ -308,7 +303,7 @@ public class VehiclePathFollower : IExposable {
     }
 
     private int Bucket(float step, int buckets) {
-        var b = Mathf.RoundToInt(heading / step);
+        var b = (int)MathF.Round(heading / step);
         return (b % buckets + buckets) % buckets;
     }
 
@@ -376,7 +371,7 @@ public class VehiclePathFollower : IExposable {
                 return manager.ValidateRotate(vehicle, origin, actionStartHeading, headings[PathIndex]);
         }
 
-        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
         var step = 360f / buckets;
         var to = action == VehicleAction.TurnLeft ? (bucket + 1) % buckets : (bucket + buckets - 1) % buckets;
         return manager.CanRotateInPlace(vehicle, origin, bucket * step, to * step);
@@ -399,14 +394,14 @@ public class VehiclePathFollower : IExposable {
 
     private bool IsHeld() {
         var mine = new Vector2(pos.x, pos.z);
-        var myReach = Mathf.Max(vehicle.def.size.x, vehicle.def.size.z) / 2f;
+        var myReach = Math.Max(vehicle.def.size.x, vehicle.def.size.z) / 2f;
 
-        foreach (var hold in holds) {
-            var other = hold.other;
+        foreach (var hold in CollectionsMarshal.AsSpan(holds)) {
+            var other = hold.Other;
             if (other is not { Spawned: true }) continue;
 
-            var reach = myReach + Mathf.Max(other.def.size.x, other.def.size.z) / 2f;
-            if ((pos - hold.crossing).sqrMagnitude > reach * reach) continue;
+            var reach = myReach + Math.Max(other.def.size.x, other.def.size.z) / 2f;
+            if ((pos - hold.Crossing).sqrMagnitude > reach * reach) continue;
 
             var theirs = new Vector2(other.follower.DrawPosition.x, other.follower.DrawPosition.z);
             if (BodyOverlap.Overlap(mine, heading, vehicle.def.size, theirs, other.follower.Heading, other.def.size)) {

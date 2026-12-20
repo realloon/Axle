@@ -1,4 +1,3 @@
-using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -62,7 +61,7 @@ public static class VehicleWorldTravel {
     /// </summary>
     public static bool IsNearMapEdge(Vehicle vehicle) {
         var map = vehicle.Map;
-        var band = Mathf.Max(vehicle.def.size.x, vehicle.def.size.z);
+        var band = Math.Max(vehicle.def.size.x, vehicle.def.size.z);
         var rect = vehicle.OccupiedRect();
         return rect.Min.x < band ||
                rect.Min.z < band ||
@@ -81,9 +80,7 @@ public static class VehicleWorldTravel {
     /// </remarks>
     private static bool TryFindEdgeCell(Vehicle vehicle, Map map, bool mustTouchEdge, bool mustBeUnfogged,
         out IntVec3 cell) {
-        var band = Mathf.Max(vehicle.def.size.x, vehicle.def.size.z);
-        var candidates = EdgeBand(map, band)
-            .Where(c => Fits(vehicle, map, c, mustTouchEdge, mustBeUnfogged)).ToList();
+        var band = Math.Max(vehicle.def.size.x, vehicle.def.size.z);
 
         // Vanilla's edge-entry bias: usually arrive along a road. A road tile is a rim cell and a footprint
         // cannot be centred on the rim, so step inward until it fits.
@@ -100,12 +97,14 @@ public static class VehicleWorldTravel {
             }
         }
 
+        List<IntVec3> candidates = [];
+        CollectEdgeCandidates(vehicle, map, band, mustTouchEdge, mustBeUnfogged, candidates);
         return candidates.TryRandomElement(out cell);
     }
 
     private static IntVec3 InwardStep(Map map, IntVec3 cell) {
         var inward = map.Center - cell;
-        return Mathf.Abs(inward.x) > Mathf.Abs(inward.z)
+        return Math.Abs(inward.x) > Math.Abs(inward.z)
             ? new IntVec3(inward.x > 0 ? 1 : -1, 0, 0)
             : new IntVec3(0, 0, inward.z > 0 ? 1 : -1);
     }
@@ -114,9 +113,9 @@ public static class VehicleWorldTravel {
     /// Facing out costs nothing: a footprint is centred on its position, so a half turn leaves the same rect.
     /// </remarks>
     public static int OutwardBucket(Vehicle vehicle, Map map, IntVec3 cell) {
-        var buckets = Mathf.Max(1, vehicle.props.orientationBuckets);
+        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
         var step = 360f / buckets;
-        return Mathf.RoundToInt((InwardRot(map, cell).AsAngle + 180f) / step) % buckets;
+        return (int)MathF.Round((InwardRot(map, cell).AsAngle + 180f) / step) % buckets;
     }
 
     private static Rot4 InwardRot(Map map, IntVec3 cell) {
@@ -128,11 +127,38 @@ public static class VehicleWorldTravel {
         };
     }
 
-    private static IEnumerable<IntVec3> EdgeBand(Map map, int thickness) {
-        foreach (var c in CellRect.WholeMap(map)) {
-            var toEdge = Mathf.Min(Mathf.Min(c.x, c.z), Mathf.Min(map.Size.x - 1 - c.x, map.Size.z - 1 - c.z));
-            if (toEdge < thickness) {
-                yield return c;
+    private static void CollectEdgeCandidates(Vehicle vehicle, Map map, int thickness, bool mustTouchEdge,
+        bool mustBeUnfogged, List<IntVec3> candidates) {
+        var sizeX = map.Size.x;
+        var sizeZ = map.Size.z;
+        var tZ = Math.Min(thickness, sizeZ);
+        var topStart = Math.Max(tZ, sizeZ - thickness);
+        var tX = Math.Min(thickness, sizeX);
+        var rightStart = Math.Max(tX, sizeX - thickness);
+
+        for (var z = 0; z < tZ; z++) {
+            for (var x = 0; x < sizeX; x++) {
+                var c = new IntVec3(x, 0, z);
+                if (Fits(vehicle, map, c, mustTouchEdge, mustBeUnfogged)) candidates.Add(c);
+            }
+        }
+
+        for (var z = topStart; z < sizeZ; z++) {
+            for (var x = 0; x < sizeX; x++) {
+                var c = new IntVec3(x, 0, z);
+                if (Fits(vehicle, map, c, mustTouchEdge, mustBeUnfogged)) candidates.Add(c);
+            }
+        }
+
+        for (var z = tZ; z < topStart; z++) {
+            for (var x = 0; x < tX; x++) {
+                var c = new IntVec3(x, 0, z);
+                if (Fits(vehicle, map, c, mustTouchEdge, mustBeUnfogged)) candidates.Add(c);
+            }
+
+            for (var x = rightStart; x < sizeX; x++) {
+                var c = new IntVec3(x, 0, z);
+                if (Fits(vehicle, map, c, mustTouchEdge, mustBeUnfogged)) candidates.Add(c);
             }
         }
     }

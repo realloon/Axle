@@ -71,8 +71,8 @@ public class CompVehicleImpact : ThingComp {
     }
 
     private static Vector3 Forward(Vehicle vehicle) {
-        var radians = vehicle.follower.Heading * Mathf.Deg2Rad;
-        return new Vector3(Mathf.Sin(radians), 0f, Mathf.Cos(radians));
+        var (sin, cos) = MathF.SinCos(float.DegreesToRadians(vehicle.follower.Heading));
+        return new Vector3(sin, 0f, cos);
     }
 
     private static void Crush(Pawn pawn, Vehicle vehicle) {

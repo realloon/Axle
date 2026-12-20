@@ -151,7 +151,7 @@ public class Dialog_LoadVehicleCargo : Window {
 
                 if (held.def != transferable.ThingDef) continue;
 
-                var take = Mathf.Min(excess, held.stackCount);
+                var take = Math.Min(excess, held.stackCount);
                 cargo.Drop(held, take);
                 excess -= take;
             }

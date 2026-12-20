@@ -56,14 +56,14 @@ public class CompVehicleWorldTravel : ThingComp {
                 defaultLabel = "Axle_Depart".Translate(),
                 defaultDesc = "Axle_DepartDesc".Translate(),
                 icon = DepartTex,
-                action = delegate { ChooseDestination(vehicle); },
+                action = () => ChooseDestination(vehicle),
             };
         } else {
             yield return new Command_Action {
                 defaultLabel = "Axle_CancelTrip".Translate(),
                 defaultDesc = "Axle_CancelTripDesc".Translate(),
                 icon = CancelTex,
-                action = delegate {
+                action = () => {
                     SoundDefOf.Designate_Cancel.PlayOneShotOnCamera();
                     CancelTrip(vehicle);
                 },

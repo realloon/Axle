@@ -1,5 +1,4 @@
 using JetBrains.Annotations;
-using UnityEngine;
 using Verse;
 
 namespace Axle.Vehicles;
@@ -14,11 +13,11 @@ public class VehicleHold(CompVehicleCargo cargo) : ThingOwner<Thing>(cargo) {
     public override int GetCountCanAccept(Thing item, bool canMergeWithExistingStacks = true) {
         // Base first: it rejects null, empty stacks and foreign things, and must answer before the bays.
         var stackLimit = base.GetCountCanAccept(item, canMergeWithExistingStacks);
-        return stackLimit <= 0 ? 0 : Mathf.Min(stackLimit, cargo.AcceptableCount(item));
+        return stackLimit <= 0 ? 0 : Math.Min(stackLimit, cargo.AcceptableCount(item));
     }
 
     public override int TryAdd(Thing item, int count, bool canMergeWithExistingStacks = true) {
-        var allowed = Mathf.Min(count, GetCountCanAccept(item, canMergeWithExistingStacks));
+        var allowed = Math.Min(count, GetCountCanAccept(item, canMergeWithExistingStacks));
         return allowed <= 0 ? 0 : base.TryAdd(item, allowed, canMergeWithExistingStacks);
     }
 }

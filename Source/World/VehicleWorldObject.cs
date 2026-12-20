@@ -57,7 +57,7 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
     }
 
     public override string GetInspectString() {
-        var lines = new List<string>();
+        List<string> lines = [];
         var fromBase = base.GetInspectString();
         if (!fromBase.NullOrEmpty()) {
             lines.Add(fromBase);

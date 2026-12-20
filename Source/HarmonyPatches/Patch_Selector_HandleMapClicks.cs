@@ -27,9 +27,9 @@ public static class Patch_Selector_HandleMapClicks {
 
         TMPVehicles.Clear();
         var refused = false;
-        List<object> selected = Find.Selector.SelectedObjects;
-        for (var i = 0; i < selected.Count; i++) {
-            if (selected[i] is not Vehicle vehicle) continue;
+        var selected = Find.Selector.SelectedObjects;
+        foreach (var obj in selected) {
+            if (obj is not Vehicle vehicle) continue;
 
             // A departing vehicle ignores move orders; report it rather than swallowing the click.
             if (vehicle.GetComp<CompVehicleWorldTravel>()?.Departing == true) {

@@ -1,6 +1,5 @@
 using JetBrains.Annotations;
 using System.Text;
-using UnityEngine;
 using RimWorld;
 using Verse;
 using Verse.AI;
@@ -11,14 +10,11 @@ namespace Axle.Vehicles;
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleCargo : CompProperties {
-    [UsedImplicitly]
-    public readonly List<CargoBayProperties> bays = [];
+    [UsedImplicitly] public readonly List<CargoBayProperties> bays = [];
 
-    [UsedImplicitly]
-    public SoundDef? pawnLoadedSound;
+    [UsedImplicitly] public SoundDef? pawnLoadedSound;
 
-    [UsedImplicitly]
-    public SoundDef? pawnExitSound;
+    [UsedImplicitly] public SoundDef? pawnExitSound;
 
     public CompProperties_VehicleCargo() {
         compClass = typeof(CompVehicleCargo);
@@ -33,8 +29,8 @@ public class CompProperties_VehicleCargo : CompProperties {
             yield return "vehicle cargo has no bays";
         }
 
-        var keys = new HashSet<string>();
-        var kinds = new HashSet<CargoBayKind>();
+        HashSet<string> keys = [];
+        HashSet<CargoBayKind> kinds = [];
         foreach (var bay in bays) {
             if (bay.key.NullOrEmpty()) {
                 yield return "vehicle cargo has a bay without a key";
@@ -224,7 +220,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
             return;
         }
 
-        existing.AdjustBy(-Mathf.Min(existing.CountToTransfer, count));
+        existing.AdjustBy(-Math.Min(existing.CountToTransfer, count));
     }
 
     /// <summary>One way out of the hold, so every caller keeps ownership straight and plays the same exit sound.</summary>

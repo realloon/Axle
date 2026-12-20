@@ -1,7 +1,6 @@
 using JetBrains.Annotations;
 using RimWorld;
 using UnityEngine;
-using Verse;
 
 namespace Axle.Vehicles;
 
@@ -22,7 +21,7 @@ public class ITab_VehicleCargo : ITab {
 
     protected override void UpdateSize() {
         base.UpdateSize();
-        size = new Vector2(460f, Mathf.Min(420f, PaneTopY - 30f));
+        size = new Vector2(460f, MathF.Min(420f, PaneTopY - 30f));
     }
 
     protected override void FillTab() =>

@@ -17,7 +17,7 @@ public static class AxleDebug {
         }
 
         // Keep the whole 3x5 body on the map.
-        cell = new IntVec3(Clamp(cell.x, 1, map.Size.x - 2), 0, Clamp(cell.z, 2, map.Size.z - 3));
+        cell = new IntVec3(Math.Clamp(cell.x, 1, map.Size.x - 2), 0, Math.Clamp(cell.z, 2, map.Size.z - 3));
 
         var def = DefDatabase<ThingDef>.GetNamed("Axle_TestVehicle", errorOnFail: false);
         if (def == null) {
@@ -27,13 +27,5 @@ public static class AxleDebug {
 
         var thing = ThingMaker.MakeThing(def);
         GenSpawn.Spawn(thing, cell, map);
-    }
-
-    private static int Clamp(int value, int min, int max) {
-        if (value < min) {
-            return min;
-        }
-
-        return value > max ? max : value;
     }
 }

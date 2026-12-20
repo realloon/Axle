@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using UnityEngine;
 using Verse;
 
@@ -17,15 +18,17 @@ public static class BodyOverlap {
                !Separated(pa, fa, ra, sa, pb, fb, rb, sb, rb);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector2 Axis(float headingDeg) {
-        var r = headingDeg * Mathf.Deg2Rad;
-        return new Vector2(Mathf.Sin(r), Mathf.Cos(r));
+        var (s, c) = MathF.SinCos(float.DegreesToRadians(headingDeg));
+        return new Vector2(s, c);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool Separated(Vector2 pa, Vector2 fa, Vector2 ra, IntVec2 sa, Vector2 pb, Vector2 fb, Vector2 rb,
         IntVec2 sb, Vector2 axis) {
-        var ha = Mathf.Abs(Vector2.Dot(fa, axis)) * sa.z / 2f + Mathf.Abs(Vector2.Dot(ra, axis)) * sa.x / 2f;
-        var hb = Mathf.Abs(Vector2.Dot(fb, axis)) * sb.z / 2f + Mathf.Abs(Vector2.Dot(rb, axis)) * sb.x / 2f;
-        return Mathf.Abs(Vector2.Dot(pb - pa, axis)) > ha + hb;
+        var ha = MathF.Abs(Vector2.Dot(fa, axis)) * sa.z / 2f + MathF.Abs(Vector2.Dot(ra, axis)) * sa.x / 2f;
+        var hb = MathF.Abs(Vector2.Dot(fb, axis)) * sb.z / 2f + MathF.Abs(Vector2.Dot(rb, axis)) * sb.x / 2f;
+        return MathF.Abs(Vector2.Dot(pb - pa, axis)) > ha + hb;
     }
 }

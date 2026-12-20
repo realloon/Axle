@@ -31,7 +31,7 @@ public class CompVehicleLoading : ThingComp {
             defaultLabel = "Axle_LoadCargo".Translate(),
             defaultDesc = LoadDesc(cargo),
             icon = LoadCommandTex,
-            action = delegate { Find.WindowStack.Add(new Dialog_LoadVehicleCargo(cargo)); },
+            action = () => Find.WindowStack.Add(new Dialog_LoadVehicleCargo(cargo)),
         };
 
         if (cargo.HasLoadOrder) {
@@ -39,7 +39,7 @@ public class CompVehicleLoading : ThingComp {
                 defaultLabel = "Axle_CancelLoad".Translate(),
                 defaultDesc = "Axle_CancelLoadDesc".Translate(),
                 icon = CancelLoadTex,
-                action = delegate {
+                action = () => {
                     SoundDefOf.Designate_Cancel.PlayOneShotOnCamera();
                     cargo.CancelLoad();
                 },

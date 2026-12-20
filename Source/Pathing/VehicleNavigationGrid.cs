@@ -1,8 +1,5 @@
-using UnityEngine;
-using Unity.Collections;
-using Unity.Jobs;
-using Unity.Mathematics;
 using Verse;
+using Waylith.Jobs;
 
 namespace Axle.Pathing;
 
@@ -11,17 +8,19 @@ namespace Axle.Pathing;
 /// Collision is evaluated on cell centers, so a cell counts as covered when its center falls inside
 /// the body at some point of the motion.
 /// </summary>
-public sealed class VehicleNavigationGrid : IDisposable {
-    public NativeArray<int2> offsets;
-    public NativeArray<int> bucketStart;
-    public NativeArray<int> bucketCount;
+public sealed class VehicleNavigationGrid {
+    private const int SweepSamples = 4;
 
-    public NativeArray<int2> driveOffsets;
-    public NativeArray<int> driveStart;
-    public NativeArray<int> driveCount;
+    public readonly CellOffset[] offsets;
+    public readonly int[] bucketStart;
+    public readonly int[] bucketCount;
 
-    public NativeArray<byte> blocked;
-    public NativeArray<byte> driveBlocked;
+    public readonly CellOffset[] driveOffsets;
+    public readonly int[] driveStart;
+    public readonly int[] driveCount;
+
+    public byte[] blocked = [];
+    public byte[] driveBlocked = [];
 
     private bool built;
     private readonly HashSet<int> anchors = [];
@@ -36,42 +35,35 @@ public sealed class VehicleNavigationGrid : IDisposable {
         ComputeDriveSweeps(def.size, buckets, out driveOffsets, out driveStart, out driveCount);
     }
 
-    public void Build(Map map, NativeArray<byte> parked) {
+    public void Build(int sizeX, int sizeZ, int[] pathGrid, int[] fenceGrid, byte[] parked) {
         if (built) return;
 
-        var cells = map.Size.x * map.Size.z;
-        blocked = new NativeArray<byte>(cells * buckets, Allocator.Persistent);
-        driveBlocked = new NativeArray<byte>(cells * moves, Allocator.Persistent);
+        var cells = sizeX * sizeZ;
+        if (blocked.Length != cells * buckets) {
+            blocked = new byte[cells * buckets];
+        }
 
-        Bake(map, parked, blocked, buckets, offsets, bucketStart, bucketCount);
-        Bake(map, parked, driveBlocked, moves, driveOffsets, driveStart, driveCount);
+        if (driveBlocked.Length != cells * moves) {
+            driveBlocked = new byte[cells * moves];
+        }
+
+        Bake(sizeX, sizeZ, pathGrid, fenceGrid, parked, blocked, buckets, offsets, bucketStart, bucketCount);
+        Bake(sizeX, sizeZ, pathGrid, fenceGrid, parked, driveBlocked, moves, driveOffsets, driveStart, driveCount);
         built = true;
     }
 
-    public void Rebuild(Map map, NativeArray<byte> parked) {
-        if (blocked.IsCreated) {
-            blocked.Dispose();
-        }
-
-        if (driveBlocked.IsCreated) {
-            driveBlocked.Dispose();
-        }
-
+    public void Rebuild(int sizeX, int sizeZ, int[] pathGrid, int[] fenceGrid, byte[] parked) {
         built = false;
-        Build(map, parked);
+        Build(sizeX, sizeZ, pathGrid, fenceGrid, parked);
     }
 
     /// <summary>
     /// Recomputes only the anchors whose footprint covers one of the changed cells, so an edit costs
     /// (affected anchors x footprint) instead of a whole-map rebuild.
     /// </summary>
-    public void RecalculateCells(Map map, List<IntVec3> cells, NativeArray<byte> parked) {
+    public void RecalculateCells(int sizeX, int sizeZ, List<IntVec3> cells, int[] pathGrid, int[] fenceGrid,
+        byte[] parked) {
         if (!built) return;
-
-        var sizeX = map.Size.x;
-        var sizeZ = map.Size.z;
-        var pathGrid = map.pathing.Normal.pathGrid.Grid_Unsafe;
-        var fenceGrid = map.pathing.FenceBlocked.pathGrid.Grid_Unsafe;
 
         anchors.Clear();
         foreach (var d in cells) {
@@ -80,8 +72,7 @@ public sealed class VehicleNavigationGrid : IDisposable {
         }
 
         foreach (var anchor in anchors) {
-            var cx = anchor % sizeX;
-            var cz = anchor / sizeX;
+            var (cz, cx) = Math.DivRem(anchor, sizeX);
             BakeCell(blocked, buckets, offsets, bucketStart, bucketCount, cx, cz, sizeX, sizeZ, pathGrid, fenceGrid,
                 parked);
             BakeCell(driveBlocked, moves, driveOffsets, driveStart, driveCount, cx, cz, sizeX, sizeZ, pathGrid,
@@ -89,70 +80,36 @@ public sealed class VehicleNavigationGrid : IDisposable {
         }
     }
 
-    public void Dispose() {
-        if (blocked.IsCreated) {
-            blocked.Dispose();
-        }
-
-        if (driveBlocked.IsCreated) {
-            driveBlocked.Dispose();
-        }
-
-        offsets.Dispose();
-        bucketStart.Dispose();
-        bucketCount.Dispose();
-        driveOffsets.Dispose();
-        driveStart.Dispose();
-        driveCount.Dispose();
-    }
-
-    private static void Bake(Map map, NativeArray<byte> parked, NativeArray<byte> target, int entries,
-        NativeArray<int2> offsets, NativeArray<int> start, NativeArray<int> count) {
-        var job = new BuildBlockedGridJob {
-            pathGrid = map.pathing.Normal.pathGrid.Grid_Unsafe,
-            fenceGrid = map.pathing.FenceBlocked.pathGrid.Grid_Unsafe,
-            parked = parked,
-            offsets = offsets,
-            bucketStart = start,
-            bucketCount = count,
-            sizeX = map.Size.x,
-            sizeZ = map.Size.z,
-            buckets = entries,
-            blocked = target,
-        };
-        job.Schedule(map.Size.x * map.Size.z * entries, 256).Complete();
+    private static void Bake(int sizeX, int sizeZ, int[] pathGrid, int[] fenceGrid, byte[] parked, byte[] target,
+        int entries, CellOffset[] offsets, int[] start, int[] count) {
+        var job = new BuildBlockedGridJob(pathGrid, fenceGrid, parked, offsets, start, count, sizeX, sizeZ, entries,
+            target);
+        WaylithJobRuntime.For(job, sizeX * sizeZ * entries, 256);
     }
 
     private void CollectAnchors(IntVec3 d, int sizeX, int sizeZ, int entries,
-        NativeArray<int2> anchorOffsets,
-        NativeArray<int> start, NativeArray<int> count) {
+        CellOffset[] anchorOffsets, int[] start, int[] count) {
         for (var b = 0; b < entries; b++) {
-            var s = start[b];
-            var n = count[b];
-            for (var i = 0; i < n; i++) {
-                var o = anchorOffsets[s + i];
-                var ax = d.x - o.x;
-                var az = d.z - o.y;
-                if (ax < 0 || ax >= sizeX || az < 0 || az >= sizeZ) continue;
+            foreach (var o in anchorOffsets.AsSpan(start[b], count[b])) {
+                var ax = d.x - o.X;
+                var az = d.z - o.Z;
+                if ((uint)ax >= (uint)sizeX || (uint)az >= (uint)sizeZ) continue;
 
                 anchors.Add(ax + az * sizeX);
             }
         }
     }
 
-    private static void BakeCell(NativeArray<byte> target, int entries, NativeArray<int2> offsets,
-        NativeArray<int> start, NativeArray<int> count, int cx, int cz, int sizeX, int sizeZ, NativeArray<int> pathGrid,
-        NativeArray<int> fenceGrid, NativeArray<byte> parked) {
+    private static void BakeCell(byte[] target, int entries, CellOffset[] offsets,
+        int[] start, int[] count, int cx, int cz, int sizeX, int sizeZ, int[] pathGrid,
+        int[] fenceGrid, byte[] parked) {
+        var cellBase = (cx + cz * sizeX) * entries;
         for (var b = 0; b < entries; b++) {
-            var s = start[b];
-            var n = count[b];
-
             byte value = 0;
-            for (var i = 0; i < n; i++) {
-                var o = offsets[s + i];
-                var x = cx + o.x;
-                var z = cz + o.y;
-                if (x < 0 || x >= sizeX || z < 0 || z >= sizeZ) {
+            foreach (var o in offsets.AsSpan(start[b], count[b])) {
+                var x = cx + o.X;
+                var z = cz + o.Z;
+                if ((uint)x >= (uint)sizeX || (uint)z >= (uint)sizeZ) {
                     value = 1;
                     break;
                 }
@@ -165,15 +122,15 @@ public sealed class VehicleNavigationGrid : IDisposable {
                 break;
             }
 
-            target[(cx + cz * sizeX) * entries + b] = value;
+            target[cellBase + b] = value;
         }
     }
 
-    private static void ComputeOffsets(IntVec2 size, int buckets, out NativeArray<int2> offsets,
-        out NativeArray<int> starts, out NativeArray<int> counts) {
-        var lists = new List<int2>[buckets];
+    private static void ComputeOffsets(IntVec2 size, int buckets, out CellOffset[] offsets,
+        out int[] starts, out int[] counts) {
+        var lists = new List<CellOffset>[buckets];
         for (var b = 0; b < buckets; b++) {
-            var angle = b * (360f / buckets) * Mathf.Deg2Rad;
+            var angle = float.DegreesToRadians(b * (360f / buckets));
             lists[b] = Footprint(size, angle, 0f, 0f);
         }
 
@@ -185,17 +142,18 @@ public sealed class VehicleNavigationGrid : IDisposable {
     /// heading. Sampled along the step so the whole swept strip is covered. Entry order is
     /// <c>bucket * 2</c> for forward and <c>bucket * 2 + 1</c> for backward.
     /// </summary>
-    private static void ComputeDriveSweeps(IntVec2 size, int buckets, out NativeArray<int2> offsets,
-        out NativeArray<int> starts, out NativeArray<int> counts) {
+    private static void ComputeDriveSweeps(IntVec2 size, int buckets, out CellOffset[] offsets,
+        out int[] starts, out int[] counts) {
         var moves = buckets * 2;
-        var lists = new List<int2>[moves];
+        var lists = new List<CellOffset>[moves];
         for (var b = 0; b < buckets; b++) {
-            var angle = b * (360f / buckets) * Mathf.Deg2Rad;
-            var dx = Mathf.RoundToInt(Mathf.Sin(angle));
-            var dz = Mathf.RoundToInt(Mathf.Cos(angle));
+            var angle = float.DegreesToRadians(b * (360f / buckets));
+            var (sin, cos) = MathF.SinCos(angle);
+            var dx = (int)MathF.Round(sin);
+            var dz = (int)MathF.Round(cos);
 
-            var forward = new HashSet<int2>();
-            var backward = new HashSet<int2>();
+            HashSet<CellOffset> forward = [];
+            HashSet<CellOffset> backward = [];
             for (var step = 0; step <= SweepSamples; step++) {
                 var t = step / (float)SweepSamples;
                 AddFootprint(size, angle, dx * t, dz * t, forward);
@@ -209,30 +167,27 @@ public sealed class VehicleNavigationGrid : IDisposable {
         Flatten(lists, out offsets, out starts, out counts);
     }
 
-    private const int SweepSamples = 4;
-
-    private static void AddFootprint(IntVec2 size, float angle, float cx, float cz, HashSet<int2> into) {
+    private static void AddFootprint(IntVec2 size, float angle, float cx, float cz, HashSet<CellOffset> into) {
         foreach (var o in Footprint(size, angle, cx, cz)) {
             into.Add(o);
         }
     }
 
-    private static List<int2> Footprint(IntVec2 size, float angle, float cx, float cz) {
+    private static List<CellOffset> Footprint(IntVec2 size, float angle, float cx, float cz) {
         var halfW = size.x / 2f;
         var halfH = size.z / 2f;
-        var r = Mathf.CeilToInt(Mathf.Sqrt(halfW * halfW + halfH * halfH)) + 2;
-        var c = Mathf.Cos(angle);
-        var s = Mathf.Sin(angle);
+        var r = (int)MathF.Ceiling(MathF.Sqrt(halfW * halfW + halfH * halfH)) + 2;
+        var (s, c) = MathF.SinCos(angle);
 
-        var list = new List<int2>();
+        List<CellOffset> list = [];
         for (var dx = -r; dx <= r; dx++) {
             for (var dz = -r; dz <= r; dz++) {
                 var rx = dx - cx;
                 var rz = dz - cz;
                 var u = rx * c - rz * s;
                 var v = rx * s + rz * c;
-                if (Mathf.Abs(u) <= halfW && Mathf.Abs(v) <= halfH) {
-                    list.Add(new int2(dx, dz));
+                if (MathF.Abs(u) <= halfW && MathF.Abs(v) <= halfH) {
+                    list.Add(new CellOffset(dx, dz));
                 }
             }
         }
@@ -240,13 +195,16 @@ public sealed class VehicleNavigationGrid : IDisposable {
         return list;
     }
 
-    private static void Flatten(List<int2>[] lists, out NativeArray<int2> offsets, out NativeArray<int> starts,
-        out NativeArray<int> counts) {
-        var total = lists.Sum(list => list.Count);
+    private static void Flatten(List<CellOffset>[] lists, out CellOffset[] offsets, out int[] starts,
+        out int[] counts) {
+        var total = 0;
+        foreach (var list in lists) {
+            total += list.Count;
+        }
 
-        offsets = new NativeArray<int2>(total, Allocator.Persistent);
-        starts = new NativeArray<int>(lists.Length, Allocator.Persistent);
-        counts = new NativeArray<int>(lists.Length, Allocator.Persistent);
+        offsets = new CellOffset[total];
+        starts = new int[lists.Length];
+        counts = new int[lists.Length];
 
         var idx = 0;
         for (var b = 0; b < lists.Length; b++) {

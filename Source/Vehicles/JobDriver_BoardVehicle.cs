@@ -25,7 +25,7 @@ public class JobDriver_BoardVehicle : JobDriver {
         yield return Toils_Goto.GotoThing(VehicleInd, PathEndMode.Touch);
 
         var board = ToilMaker.MakeToil();
-        board.initAction = delegate {
+        board.initAction = () => {
             // Asked once in initAction rather than on every tick of the walk.
             var crew = Cargo?.Bay(CargoBayKind.Crew);
             if (crew == null) {

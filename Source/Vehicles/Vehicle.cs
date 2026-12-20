@@ -147,7 +147,7 @@ public class Vehicle : ThingWithComps, IRenameable {
             // A vehicle on its way out of the map must not be re-parked: the trip owns its pathing.
             Disabled = GetComp<CompVehicleWorldTravel>()?.Departing == true,
             disabledReason = "Axle_DepartDisabled".Translate(),
-            action = delegate {
+            action = () => {
                 if (Spawned) {
                     Find.DesignatorManager.Select(new Designator_ParkVehicle(this));
                 }

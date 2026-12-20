@@ -24,12 +24,12 @@ public class Designator_ParkVehicle : Designator {
         useMouseIcon = true;
     }
 
-    private int Buckets => Mathf.Max(1, vehicle.props.orientationBuckets);
+    private int Buckets => Math.Max(1, vehicle.props.orientationBuckets);
 
     /// <summary>Vanilla's two-arrow rotation panel, not DesignatorUtility.GUIDoRotationControls (Rot4-only, 90-degree steps).</summary>
     public override void DoExtraGuiControls(float leftX, float bottomY) {
         var winRect = new Rect(leftX, bottomY - 90f, 200f, 90f);
-        Find.WindowStack.ImmediateWindow(RotationControlsWindowId, winRect, WindowLayer.GameUI, delegate {
+        Find.WindowStack.ImmediateWindow(RotationControlsWindowId, winRect, WindowLayer.GameUI, () => {
             Text.Anchor = TextAnchor.MiddleCenter;
             Text.Font = GameFont.Medium;
 
@@ -80,7 +80,7 @@ public class Designator_ParkVehicle : Designator {
     }
 
     public override void Selected() {
-        placingBucket = Mathf.RoundToInt(Mathf.Repeat(vehicle.follower.Heading, 360f) / (360f / Buckets)) % Buckets;
+        placingBucket = (int)MathF.Round(Mathf.Repeat(vehicle.follower.Heading, 360f) / (360f / Buckets)) % Buckets;
     }
 
     public override void SelectedProcessInput(Event ev) {
@@ -110,7 +110,7 @@ public class Designator_ParkVehicle : Designator {
 
         // The sprite is four-way, so pick the nearest cardinal and pass the leftover angle separately.
         var angle = placingBucket * (360f / Buckets);
-        var cardinal = new Rot4(Mathf.RoundToInt(Mathf.Repeat(angle, 360f) / 90f) % 4);
+        var cardinal = new Rot4((int)MathF.Round(Mathf.Repeat(angle, 360f) / 90f) % 4);
         var ghost = GhostUtility.GhostGraphicFor(vehicle.def.graphic, vehicle.def, ghostCol);
         var loc = GenThing.TrueCenter(c, cardinal, vehicle.def.size, AltitudeLayer.Blueprint.AltitudeFor());
         ghost.DrawFromDef(loc, cardinal, vehicle.def, angle - cardinal.AsAngle);

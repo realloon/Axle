@@ -235,7 +235,8 @@ public class CompVehicleWeapons : ThingComp {
         public IReadOnlyList<WeaponStation> Weapons => weapons;
         private List<WeaponStation> weapons = [];
 
-        public TurretStation() { }
+        public TurretStation() {
+        }
 
         public TurretStation(VehicleTurretProps props) {
             this.props = props;
@@ -323,7 +324,8 @@ public class CompVehicleWeapons : ThingComp {
         private int burstWarmupTicksLeft;
         private int muzzleIndex;
 
-        public WeaponStation() { }
+        public WeaponStation() {
+        }
 
         public WeaponStation(VehicleWeaponProps props) {
             this.props = props;
@@ -428,12 +430,12 @@ public class CompVehicleWeapons : ThingComp {
             } else if (!target.IsValid && vehicle.IsHashIntervalTick(TargetScanInterval)) {
                 var found = AttackTargetFinder.BestShootTargetFromCurrentPosition(this,
                     TargetScanFlags.NeedThreat | TargetScanFlags.NeedAutoTargetable,
-                    thing => WantsToShoot(thing, turret.vehicle)
-                             && HasLineOfSightTo(thing, turret.vehicle));
+                    candidate => WantsToShoot(candidate, turret.vehicle)
+                                 && HasLineOfSightTo(candidate, turret.vehicle));
                 target = found is Thing thing ? new LocalTargetInfo(thing) : LocalTargetInfo.Invalid;
 
                 if (target.IsValid) {
-                    burstWarmupTicksLeft = Mathf.Max(1, Verb.verbProps.warmupTime.SecondsToTicks());
+                    burstWarmupTicksLeft = Math.Max(1, Verb.verbProps.warmupTime.SecondsToTicks());
                 }
             }
 
@@ -499,70 +501,57 @@ public class CompVehicleWeapons : ThingComp {
 
 [UsedImplicitly]
 public class VehicleTurretProps {
-    [UsedImplicitly]
-    public string texPath = "";
+    [UsedImplicitly] public string texPath = "";
 
     /// <summary>World size of the turret sprite, as its own canvas - not the body's, which may differ.</summary>
-    [UsedImplicitly]
-    public Vector2 drawSize = new(3f, 3f);
+    [UsedImplicitly] public Vector2 drawSize = new(3f, 3f);
 
     /// <summary>
     /// Where the turret is bolted, in the body's own frame: x to its right, z towards its nose. Two of them
     /// because the north/south pair and the east/west one are mirrored images, so the south and west cases
     /// follow by flipping the sideways part.
     /// </summary>
-    [UsedImplicitly]
-    public Vector2 mountOffsetVertical = new(0f, -0.3f);
+    [UsedImplicitly] public Vector2 mountOffsetVertical = new(0f, -0.3f);
 
-    [UsedImplicitly]
-    public Vector2 mountOffsetHorizontal = new(-0.15f, -0.25f);
+    [UsedImplicitly] public Vector2 mountOffsetHorizontal = new(-0.15f, -0.25f);
 
     /// <summary>Degrees per second.</summary>
-    [UsedImplicitly]
-    public float turnSpeed = 90f;
+    [UsedImplicitly] public float turnSpeed = 90f;
 
-    [UsedImplicitly]
-    public List<VehicleWeaponProps> weapons = [];
+    [UsedImplicitly] public List<VehicleWeaponProps> weapons = [];
 }
 
 [UsedImplicitly]
 public class VehicleWeaponProps {
     /// <summary>Which of the def's verbs this weapon fires, in declaration order.</summary>
-    [UsedImplicitly]
-    public int verbIndex;
+    [UsedImplicitly] public int verbIndex;
 
     /// <summary>
     /// Where shots leave from, in the turret's own frame, one entry per barrel: a twin weapon alternates between
     /// them. Defined once because the turret's sprite is one image turned by its aim, not one per orientation.
     /// </summary>
-    [UsedImplicitly]
-    public List<Vector2> muzzleOffsets = [];
+    [UsedImplicitly] public List<Vector2> muzzleOffsets = [];
 
     /// <summary>
     /// The accuracy stat a vanilla turret carries. Negative leaves it to the vehicle's own; a vehicle without
     /// one shoots perfectly, so it is worth setting.
     /// </summary>
-    [UsedImplicitly]
-    public float accuracy = -1f;
+    [UsedImplicitly] public float accuracy = -1f;
 
-    [UsedImplicitly]
-    public float burstCooldown = 2f;
+    [UsedImplicitly] public float burstCooldown = 2f;
 
     /// <summary>
     /// The arc it may shoot in, in degrees either side of where the turret points. Left at zero, the weapon
     /// needs the turret itself to be on the target.
     /// </summary>
-    [UsedImplicitly]
-    public float arcMin;
+    [UsedImplicitly] public float arcMin;
 
-    [UsedImplicitly]
-    public float arcMax;
+    [UsedImplicitly] public float arcMax;
 }
 
 // ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleWeapons : CompProperties {
-    [UsedImplicitly]
-    public List<VehicleTurretProps> turrets = [];
+    [UsedImplicitly] public List<VehicleTurretProps> turrets = [];
 
     public CompProperties_VehicleWeapons() {
         compClass = typeof(CompVehicleWeapons);

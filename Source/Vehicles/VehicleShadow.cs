@@ -66,7 +66,7 @@ public static class VehicleShadow {
         var pos = root + lean + new Vector3(0f, 0f, -GroundDrop);
         pos.y = AltitudeLayer.Shadows.AltitudeFor();
 
-        var extent = Mathf.Max(footprint.x, footprint.z) * Coverage;
+        var extent = Math.Max(footprint.x, footprint.z) * Coverage;
         var matrix = Matrix4x4.TRS(pos, Quaternion.Euler(0f, heading, 0f), new Vector3(extent, 1f, extent));
         Graphics.DrawMesh(MeshPool.plane10, matrix, material, 0);
     }
@@ -86,23 +86,24 @@ public static class VehicleShadow {
     /// distance to that outline, not the outline's own value, which keeps the edge one width in cells.
     /// </remarks>
     private static Texture2D MakeMask(int width, int length) {
-        var span = Mathf.Max(width, length) * Coverage;
+        var span = Math.Max(width, length) * Coverage;
         var halfWidth = width * Coverage / 2f;
         var halfLength = length * Coverage / 2f;
         var pixels = new Color32[MaskSize * MaskSize];
 
         for (var y = 0; y < MaskSize; y++) {
             for (var x = 0; x < MaskSize; x++) {
-                var u = Mathf.Abs(((x + 0.5f) / MaskSize * 2f - 1f) * span / 2f / halfWidth);
-                var v = Mathf.Abs(((y + 0.5f) / MaskSize * 2f - 1f) * span / 2f / halfLength);
+                var u = MathF.Abs(((x + 0.5f) / MaskSize * 2f - 1f) * span / 2f / halfWidth);
+                var v = MathF.Abs(((y + 0.5f) / MaskSize * 2f - 1f) * span / 2f / halfLength);
 
                 // r is 1 on the outline; (1 - r) / |grad r| is the distance inside it, in cells.
                 var quad = u * u * u * u + v * v * v * v;
-                var r = Mathf.Pow(quad, 0.25f);
-                var gradient = Mathf.Pow(quad, -0.75f)
-                               * Mathf.Sqrt(u * u * u * u * u * u / (halfWidth * halfWidth)
-                                            + v * v * v * v * v * v / (halfLength * halfLength));
-                var alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - r) / Mathf.Max(gradient, 1e-6f) / Feather));
+                var r = MathF.Sqrt(MathF.Sqrt(quad));
+                var gradient = MathF.Sqrt(u * u * u * u * u * u / (halfWidth * halfWidth)
+                                          + v * v * v * v * v * v / (halfLength * halfLength))
+                               / (r * r * r);
+                var alpha = Mathf.SmoothStep(0f, 1f,
+                    Math.Clamp((1f - r) / MathF.Max(gradient, 1e-6f) / Feather, 0f, 1f));
                 pixels[y * MaskSize + x] = new Color32(0, 0, 0, (byte)(alpha * 255f));
             }
         }

@@ -27,7 +27,7 @@ public static class VehicleContentsPanel {
         ref float lastDrawnHeight) {
         var outRect = new Rect(Vector2.zero, size).ContractedBy(10f);
         outRect.yMin += TopPadding;
-        var viewRect = new Rect(0f, 0f, outRect.width - 16f, Mathf.Max(lastDrawnHeight, outRect.height));
+        var viewRect = new Rect(0f, 0f, outRect.width - 16f, MathF.Max(lastDrawnHeight, outRect.height));
         Text.Font = GameFont.Small;
         Widgets.BeginScrollView(outRect, ref scrollPosition, viewRect);
         Widgets.BeginGroup(viewRect);
@@ -38,7 +38,7 @@ public static class VehicleContentsPanel {
                 "Axle_BaySeparator".Translate(bay.Label.CapitalizeFirst(), bay.Usage));
 
             // Snapshot: an abandon button mutates the hold while these rows are being drawn.
-            var contents = new List<Thing>(bay.Contents);
+            List<Thing> contents = [.. bay.Contents];
             if (contents.Count == 0) {
                 Widgets.NoneLabel(ref curY, viewRect.width);
                 continue;

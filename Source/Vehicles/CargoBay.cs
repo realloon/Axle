@@ -1,4 +1,3 @@
-using UnityEngine;
 using RimWorld;
 using Verse;
 
@@ -107,7 +106,7 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
         }
 
         if (props.kind == CargoBayKind.Crew) {
-            return Mathf.Max(0, props.seats - Count);
+            return Math.Max(0, props.seats - Count);
         }
 
         var each = thing.GetStatValue(StatDefOf.Mass);
@@ -116,7 +115,7 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
         }
 
         var room = props.massCapacity - MassUsage + MassSlack;
-        return Mathf.Clamp(Mathf.FloorToInt(room / each), 0, thing.stackCount);
+        return Math.Clamp((int)MathF.Floor(room / each), 0, thing.stackCount);
     }
 
     /// <summary>
@@ -145,7 +144,7 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
 
     public void EjectAll() {
         // Snapshot first: dropping mutates the hold that Contents walks.
-        var ejecting = new List<Thing>(Contents);
+        List<Thing> ejecting = [.. Contents];
         foreach (var thing in ejecting) {
             cargo.Drop(thing, thing.stackCount);
         }

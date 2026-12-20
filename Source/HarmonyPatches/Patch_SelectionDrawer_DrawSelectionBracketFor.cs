@@ -36,15 +36,13 @@ public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
 
         // The same short "jump" vanilla applies when a thing is selected.
         var jump = SelectionDrawer.SelectTimes.TryGetValue(vehicle, out var selectedAt)
-            ? Mathf.Max(0f, 1f - (Time.realtimeSinceStartup - selectedAt) / 0.07f)
+            ? MathF.Max(0f, 1f - (Time.realtimeSinceStartup - selectedAt) / 0.07f)
             : vehicle.def.deselectedSelectionBracketFactor;
         var halfX = 0.5f * (vehicle.def.size.x - 1f) + jump * 0.2f;
         var halfZ = 0.5f * (vehicle.def.size.z - 1f) + jump * 0.2f;
 
         var heading = vehicle.follower.Heading;
-        var rad = heading * Mathf.Deg2Rad;
-        var cos = Mathf.Cos(rad);
-        var sin = Mathf.Sin(rad);
+        var (sin, cos) = MathF.SinCos(float.DegreesToRadians(heading));
         var y = AltitudeLayer.MetaOverlays.AltitudeFor();
         var material = overrideMat ?? BracketMat;
 

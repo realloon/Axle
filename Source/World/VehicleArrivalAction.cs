@@ -35,7 +35,8 @@ public abstract class VehicleArrivalAction : IExposable {
 
     public abstract void Arrived(VehicleWorldObject vehicle);
 
-    public virtual void ExposeData() { }
+    public virtual void ExposeData() {
+    }
 
     /// <summary>
     /// The actions offered for a world object, in order: what kind of place it is, not whether the action can
@@ -73,7 +74,7 @@ public abstract class VehicleArrivalAction : IExposable {
             defaultLabel = Label,
             defaultDesc = Description,
             icon = Icon,
-            action = delegate { Arrived(vehicle); },
+            action = () => Arrived(vehicle),
         };
 
         if (!report.Accepted) {
@@ -87,7 +88,7 @@ public abstract class VehicleArrivalAction : IExposable {
         Action<VehicleArrivalAction> chosen) {
         var report = action.StillValid(vehicle, tile);
         if (report.Accepted) {
-            return new FloatMenuOption(action.Label, delegate { chosen(action); });
+            return new FloatMenuOption(action.Label, () => chosen(action));
         }
 
         // Not every refusal carries a reason with it, and an empty bracket would read as a bug.

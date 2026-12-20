@@ -1,6 +1,5 @@
 using JetBrains.Annotations;
 using HarmonyLib;
-using UnityEngine;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -44,7 +43,7 @@ public static class Patch_SettlementTraderTracker_VehicleCargo {
         thing.PreTraded(TradeAction.PlayerBuys, playerNegotiator, ___settlement);
 
         // Compute the bay's capacity before splitting, or the part that went in can't be told from the rest.
-        var fits = Mathf.Min(thing.stackCount, vehicle.Cargo.hold.GetCountCanAccept(thing));
+        var fits = Math.Min(thing.stackCount, vehicle.Cargo.hold.GetCountCanAccept(thing));
         var all = fits == thing.stackCount;
         if (fits > 0) {
             vehicle.Cargo.hold.TryAdd(all ? thing : thing.SplitOff(fits));
