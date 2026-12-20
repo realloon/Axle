@@ -167,11 +167,9 @@
     </modExtensions>
   </ThingDef>
 
-  <!-- The weapon's own projectile, so a shot can start at the barrel instead of the middle of the vehicle. -->
   <ThingDef ParentName="BaseBullet">
     <defName>Axle_VehicleBullet</defName>
     <label>vehicle bullet</label>
-    <thingClass>Axle.Vehicles.Projectile_VehicleWeapon</thingClass>
     <graphicData>
       <texPath>Things/Projectile/Bullet_Small</texPath>
       <graphicClass>Graphic_Single</graphicClass>
@@ -186,7 +184,7 @@
   <ThingDef ParentName="BaseBullet">
     <defName>Axle_VehicleShell</defName>
     <label>vehicle shell</label>
-    <thingClass>Axle.Vehicles.Projectile_VehicleExplosive</thingClass>
+    <thingClass>Projectile_Explosive</thingClass>
     <graphicData>
       <shaderType>TransparentPostLight</shaderType>
       <texPath>Things/Projectile/LauncherShot</texPath>

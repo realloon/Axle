@@ -4,8 +4,8 @@ using Verse;
 namespace Axle.Vehicles;
 
 /// <summary>
-/// Tells the vehicle where the shot leaves from, a moment before vanilla fires, so a multi-barrelled weapon
-/// alternates between its muzzles; everything else is left to the base class.
+/// Links a vehicle weapon's verb back to its <see cref="CompVehicleWeapons.WeaponStation"/> so muzzle origin,
+/// accuracy and burst cancellation can operate per weapon.
 /// </summary>
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
@@ -20,19 +20,5 @@ public class Verb_VehicleWeapon : Verb_Shoot {
         burstShotsLeft = 0;
         ticksToNextBurstShot = 0;
         state = VerbState.Idle;
-    }
-
-    protected override bool TryCastShot() {
-        var vehicle = caster as Vehicle;
-        if (station != null && vehicle != null) {
-            vehicle.pendingMuzzle = station.MuzzleFrom(vehicle);
-            vehicle.pendingAccuracy = station.props.accuracy;
-        }
-
-        var fired = base.TryCastShot();
-
-        vehicle?.pendingAccuracy = -1f;
-
-        return fired;
     }
 }
