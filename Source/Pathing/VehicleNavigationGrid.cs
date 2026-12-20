@@ -5,12 +5,20 @@ namespace Axle.Pathing;
 
 /// <summary>
 /// Per-vehicle-type navigation data, baked once per map and reused by every vehicle of that type.
-/// Collision is evaluated on cell centers, so a cell counts as covered when its center falls inside
-/// the body at some point of the motion.
+/// Collision is evaluated on cell centers against an inset OBB so the 0/90-degree resting footprint
+/// keeps its exact WxL cell count while a full 360-degree rotation stays inside the 8-bucket union
+/// (21 cells for a 3x5 hull).
 /// </summary>
 public sealed class VehicleNavigationGrid {
+    /// <summary>
+    /// Slight body inset matching visual sprite clearance so continuous 360-degree OBB rotation
+    /// never protrudes past the 8-bucket union (21 cells for 3x5).
+    /// </summary>
+    public const float BodyInset = 0.08f;
+
     private const int SweepSamples = 4;
 
+    public readonly IntVec2 bodySize;
     public readonly CellOffset[] offsets;
     public readonly int[] bucketStart;
     public readonly int[] bucketCount;
@@ -19,8 +27,14 @@ public sealed class VehicleNavigationGrid {
     public readonly int[] driveStart;
     public readonly int[] driveCount;
 
+    /// <summary>Deduplicated union of all orientation buckets (21 cells for a 3x5 vehicle).</summary>
+    public readonly CellOffset[] pivotOffsets;
+
     public byte[] blocked = [];
     public byte[] driveBlocked = [];
+
+    /// <summary>1 when every cell in <see cref="pivotOffsets"/> around the anchor is clear of static obstacles.</summary>
+    public byte[] canPivot = [];
 
     private bool built;
     private readonly HashSet<int> anchors = [];
@@ -29,9 +43,10 @@ public sealed class VehicleNavigationGrid {
     public readonly int moves;
 
     public VehicleNavigationGrid(ThingDef def, int buckets) {
+        bodySize = def.size;
         this.buckets = buckets;
         moves = buckets * 2;
-        ComputeOffsets(def.size, buckets, out offsets, out bucketStart, out bucketCount);
+        ComputeOffsets(def.size, buckets, out offsets, out bucketStart, out bucketCount, out pivotOffsets);
         ComputeDriveSweeps(def.size, buckets, out driveOffsets, out driveStart, out driveCount);
     }
 
@@ -47,8 +62,13 @@ public sealed class VehicleNavigationGrid {
             driveBlocked = new byte[cells * moves];
         }
 
+        if (canPivot.Length != cells) {
+            canPivot = new byte[cells];
+        }
+
         Bake(sizeX, sizeZ, pathGrid, fenceGrid, parked, blocked, buckets, offsets, bucketStart, bucketCount);
         Bake(sizeX, sizeZ, pathGrid, fenceGrid, parked, driveBlocked, moves, driveOffsets, driveStart, driveCount);
+        WaylithJobRuntime.For(new BuildPivotGridJob(blocked, buckets, canPivot), cells, 256);
         built = true;
     }
 
@@ -77,7 +97,17 @@ public sealed class VehicleNavigationGrid {
                 parked);
             BakeCell(driveBlocked, moves, driveOffsets, driveStart, driveCount, cx, cz, sizeX, sizeZ, pathGrid,
                 fenceGrid, parked);
+            canPivot[anchor] = ComputeCanPivot(blocked, anchor, buckets);
         }
+    }
+
+    internal static byte ComputeCanPivot(byte[] blocked, int cell, int buckets) {
+        var cellBase = cell * buckets;
+        for (var b = 0; b < buckets; b++) {
+            if (blocked[cellBase + b] != 0) return 0;
+        }
+
+        return 1;
     }
 
     private static void Bake(int sizeX, int sizeZ, int[] pathGrid, int[] fenceGrid, byte[] parked, byte[] target,
@@ -127,13 +157,19 @@ public sealed class VehicleNavigationGrid {
     }
 
     private static void ComputeOffsets(IntVec2 size, int buckets, out CellOffset[] offsets,
-        out int[] starts, out int[] counts) {
+        out int[] starts, out int[] counts, out CellOffset[] pivotOffsets) {
         var lists = new List<CellOffset>[buckets];
+        HashSet<CellOffset> pivotUnion = [];
         for (var b = 0; b < buckets; b++) {
             var angle = float.DegreesToRadians(b * (360f / buckets));
-            lists[b] = Footprint(size, angle, 0f, 0f);
+            var list = Footprint(size, angle, 0f, 0f);
+            lists[b] = list;
+            foreach (var o in list) {
+                pivotUnion.Add(o);
+            }
         }
 
+        pivotOffsets = [.. pivotUnion];
         Flatten(lists, out offsets, out starts, out counts);
     }
 
@@ -174,8 +210,8 @@ public sealed class VehicleNavigationGrid {
     }
 
     private static List<CellOffset> Footprint(IntVec2 size, float angle, float cx, float cz) {
-        var halfW = size.x / 2f;
-        var halfH = size.z / 2f;
+        var halfW = size.x * 0.5f - BodyInset;
+        var halfH = size.z * 0.5f - BodyInset;
         var r = (int)MathF.Ceiling(MathF.Sqrt(halfW * halfW + halfH * halfH)) + 2;
         var (s, c) = MathF.SinCos(angle);
 

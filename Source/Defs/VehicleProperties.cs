@@ -21,6 +21,9 @@ public class VehicleProperties : DefModExtension {
     /// <summary>Degrees per second.</summary>
     [UsedImplicitly] public readonly float turnSpeed = 120f;
 
+    /// <summary>Preferred cornering radius in cells when smoothing turns into circular arcs.</summary>
+    [UsedImplicitly] public readonly float turnRadius = 2.5f;
+
     /// <summary>Base A* cost for one cardinal cell, before terrain cost is added.</summary>
     [UsedImplicitly] public readonly int baseMoveCost = 13;
 
