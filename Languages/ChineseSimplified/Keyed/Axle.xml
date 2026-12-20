@@ -60,7 +60,7 @@
   <Axle_UnloadCargoDesc>把货舱里的东西全部取出。</Axle_UnloadCargoDesc>
   <Axle_WrongBay>{0} 不能放进{1}。</Axle_WrongBay>
   <Axle_CannotDriveHere>无法开到这里</Axle_CannotDriveHere>
-  <Axle_DoesNotFitHere>载具放不下这里。</Axle_DoesNotFitHere>
+  <Axle_DoesNotFitHere>这里放不下载具。</Axle_DoesNotFitHere>
   <Axle_DriveHere>开到这里</Axle_DriveHere>
   <Axle_OutOfBounds>超出地图边界。</Axle_OutOfBounds>
   <Axle_VehicleGone>载具已不在。</Axle_VehicleGone>
