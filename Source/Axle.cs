@@ -9,6 +9,6 @@ namespace Axle;
 public class Axle {
     static Axle() {
         var harmony = new Harmony("vortex.axle");
-        harmony.PatchAll();
+        harmony.PatchAll(typeof(Axle).Assembly);
     }
 }
