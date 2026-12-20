@@ -7,10 +7,8 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>Vanilla only allows this towards a hostile faction: giving things away to buy goodwill.</summary>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_OfferGifts : VehicleArrivalAction {
-    /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
     [UsedImplicitly]
@@ -57,7 +55,6 @@ public class VehicleArrivalAction_OfferGifts : VehicleArrivalAction {
             return false;
         }
 
-        // Vanilla's own reason for saying no, so the two read the same.
         return VehicleTradeUtility.HasNegotiator(vehicle)
             ? true
             : FloatMenuAcceptanceReport.WithFailMessage("CommandTradeFailNoNegotiator".Translate());

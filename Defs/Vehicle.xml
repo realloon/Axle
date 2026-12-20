@@ -160,7 +160,6 @@
         <moveSpeed>4</moveSpeed>
         <turnSpeed>120</turnSpeed>
         <turnRadius>2.5</turnRadius>
-        <baseMoveCost>13</baseMoveCost>
         <orientationBuckets>8</orientationBuckets>
         <!-- Vanilla caravan's 3300 ticks per world tile. -->
         <worldTicksPerTile>825</worldTicksPerTile>

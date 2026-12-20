@@ -5,7 +5,6 @@ using Verse.AI;
 
 namespace Axle.Vehicles;
 
-/// <summary>Boarding orders. Owns no storage; reads the crew bay off <see cref="CompVehicleCargo"/>.</summary>
 [UsedImplicitly]
 public class CompVehicleBoarding : ThingComp {
     private CompVehicleCargo? Cargo => parent.GetComp<CompVehicleCargo>();
@@ -53,7 +52,6 @@ public class CompVehicleBoarding : ThingComp {
             yield break;
         }
 
-        // Copied out non-nullable so the closure below does not carry a maybe-null bay.
         yield return new Command_Action {
             defaultLabel = "Axle_Disembark".Translate(),
             defaultDesc = "Axle_DisembarkDesc".Translate(),

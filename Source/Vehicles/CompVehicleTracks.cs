@@ -42,7 +42,6 @@ public class CompVehicleTracks : ThingComp {
                 continue;
             }
 
-            // Pass the true heading: a fleck turns freely, unlike the four-way cardinal rotation.
             FleckMaker.PlaceFootprint(pos + offset, map, heading);
         }
     }

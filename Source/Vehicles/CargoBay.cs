@@ -3,7 +3,6 @@ using Verse;
 
 namespace Axle.Vehicles;
 
-/// <summary>What a bay holds, which is also what its capacity is counted in.</summary>
 public enum CargoBayKind {
     Crew,
 
@@ -74,7 +73,6 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
         }
     }
 
-    /// <summary>Used versus capacity, in this bay's own unit.</summary>
     public string Usage => props.kind == CargoBayKind.Crew
         ? "Axle_CrewUsage".Translate(Count, props.seats)
         : "Axle_CargoUsage".Translate(MassUsage.ToString("F0"), props.massCapacity.ToString("F0"));
@@ -95,11 +93,6 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
             : "Axle_BayFull".Translate(props.label);
     }
 
-    /// <summary>
-    /// How many more of <paramref name="thing"/> this bay allows, ignoring stack limits (the hold applies
-    /// those). Shared with the hold so the card shown and the hauler's target cannot disagree; null-safe
-    /// because vanilla asks a container whether it can take a thing that may be null.
-    /// </summary>
     public int AcceptableCount(Thing thing) {
         if (!Accepts(thing)) {
             return 0;
@@ -118,11 +111,6 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
         return Math.Clamp((int)MathF.Floor(room / each), 0, thing.stackCount);
     }
 
-    /// <summary>
-    /// Takes ownership of <paramref name="thing"/>, or explains why it cannot. Deliberately does not pre-check
-    /// whether something already owns it: ThingOwner.TryAdd is the authority, and an owned thing cannot be
-    /// selected in the UI, so that state is unreachable from an order.
-    /// </summary>
     public AcceptanceReport TryAdd(Thing thing) {
         var report = CanAccept(thing);
         if (!report.Accepted) {

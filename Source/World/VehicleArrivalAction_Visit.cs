@@ -9,7 +9,6 @@ namespace Axle.World;
 /// <summary>Arriving only announces the visit; the map is generated later if the player drives in.</summary>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Visit : VehicleArrivalAction {
-    /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
     [UsedImplicitly]

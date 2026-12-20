@@ -37,7 +37,6 @@ public class Dialog_LoadVehicleCargo : Window {
 
     public override Vector2 InitialSize => new(800f, 600f);
 
-    /// <summary>Forbidden items are listed but marked unselectable.</summary>
     private void CalculateTransferables() {
         transferables = [];
 
@@ -55,7 +54,6 @@ public class Dialog_LoadVehicleCargo : Window {
             }
         }
 
-        // A row is interactive only when something in it could actually move.
         foreach (var transferable in transferables) {
             transferable.interactive = transferable.things.Any(thing =>
                 thing.Spawned ? cargo.CanLoad(thing) : cargo.Accepts(thing));

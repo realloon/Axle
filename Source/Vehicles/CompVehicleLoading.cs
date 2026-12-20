@@ -6,18 +6,10 @@ using Verse.Sound;
 
 namespace Axle.Vehicles;
 
-/// <summary>The loading order surface: one gizmo that opens the load dialog.</summary>
-/// <remarks>
-/// StaticConstructorOnStartup because of the static textures below: assets cannot be loaded off the main thread.
-/// </remarks>
 [StaticConstructorOnStartup]
 public class CompVehicleLoading : ThingComp {
     private static readonly Texture2D LoadCommandTex = ContentFinder<Texture2D>.Get("UI/Commands/LoadTransporter");
-
-    /// <summary>Stops the load and leaves everything already aboard in place; not reused for unloading.</summary>
     private static readonly Texture2D CancelLoadTex = ContentFinder<Texture2D>.Get("UI/Designators/Cancel");
-
-    /// <summary>Deliberately not the cancel texture above: a cancel glyph says "stop", not "take the goods out".</summary>
     private static readonly Texture2D UnloadCommandTex =
         ContentFinder<Texture2D>.Get("UI/Icons/EjectContentFromAtomizer");
 
@@ -46,7 +38,6 @@ public class CompVehicleLoading : ThingComp {
             };
         }
 
-        // Vanilla's atomizer equivalent: eject beside the vehicle via the bay's own ejection.
         var cargoBay = cargo.Bay(CargoBayKind.Cargo);
         if (cargoBay is not { Count: > 0 }) yield break;
 
@@ -64,7 +55,6 @@ public class CompVehicleLoading : ThingComp {
                + (pending.NullOrEmpty() ? "" : "\n\n" + "Axle_StillToLoad".Translate(pending));
     }
 
-    /// <summary>What the plan still owes: kg once weighed, else a stack count.</summary>
     private static string? PendingLabel(CompVehicleCargo cargo) {
         var mass = 0f;
         var stacks = 0;

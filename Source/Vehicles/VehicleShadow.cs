@@ -5,9 +5,6 @@ using Verse;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// The shadow a vehicle casts on the ground: its own footprint as a long rounded rectangle.
-/// </summary>
 /// <remarks>
 /// Vanilla's shadow is baked into the map mesh, so one mask is generated per footprint and drawn with
 /// ShaderDatabase.Transparent; vanilla's shadow shader cannot sample a texture. The quad is scaled evenly so
@@ -16,15 +13,9 @@ namespace Axle.Vehicles;
 [StaticConstructorOnStartup]
 [UsedImplicitly]
 public static class VehicleShadow {
-    /// <summary>Texels across a mask; one is spent per footprint.</summary>
     private const int MaskSize = 128;
-
     private const float Coverage = 0.9f;
-
-    /// <summary>Width of the soft edge, in cells, the same on every side.</summary>
     private const float Feather = 0.35f;
-
-    /// <summary>How tall the vehicle casts as, against the light vector's cells per wall of height.</summary>
     private const float Height = 0.2f;
 
     /// <summary>

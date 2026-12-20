@@ -6,7 +6,6 @@ using Verse.Steam;
 
 namespace Axle.Vehicles;
 
-/// <summary>Building-style parking placement, rotated one orientation bucket at a time to match a stopped vehicle's headings.</summary>
 // ReSharper disable once InconsistentNaming
 public class Designator_ParkVehicle : Designator {
     // Own window id: vanilla's rotation controls use 73095, and sharing the slot would make the two fight.
@@ -108,7 +107,6 @@ public class Designator_ParkVehicle : Designator {
         var ok = CanDesignateCell(c).Accepted;
         var ghostCol = ok ? Designator_Place.CanPlaceColor : Designator_Place.CannotPlaceColor;
 
-        // The sprite is four-way, so pick the nearest cardinal and pass the leftover angle separately.
         var angle = placingBucket * (360f / Buckets);
         var cardinal = new Rot4((int)MathF.Round(Mathf.Repeat(angle, 360f) / 90f) % 4);
         var ghost = GhostUtility.GhostGraphicFor(vehicle.def.graphic, vehicle.def, ghostCol);

@@ -6,10 +6,6 @@ using Axle.Pathing;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// A player-driven land vehicle: a thin <see cref="ThingWithComps"/> owning a continuous pose and
-/// rendering, with routing delegated to <see cref="VehiclePathingManager"/>.
-/// </summary>
 [UsedImplicitly]
 public class Vehicle : ThingWithComps, IRenameable {
     public VehicleProperties props = new();
@@ -17,7 +13,6 @@ public class Vehicle : ThingWithComps, IRenameable {
 
     private string? vehicleName;
 
-    /// <summary>Named as vanilla's shuttle is, so the name follows the vehicle onto the world map and back.</summary>
     public string RenamableLabel {
         get => vehicleName ?? BaseLabel;
         set => vehicleName = value;
@@ -29,7 +24,6 @@ public class Vehicle : ThingWithComps, IRenameable {
 
     public override string Label => RenamableLabel;
 
-    /// <summary>Invisible blockers over this vehicle's footprint while it is stopped.</summary>
     public List<Thing> parkedBlockers = [];
 
     private const float RotSwitchHysteresis = 6f;
@@ -93,12 +87,8 @@ public class Vehicle : ThingWithComps, IRenameable {
         var heading = follower.Heading;
         var rot = Rotation;
 
-        // The body's own footprint, not the sprite's square canvas, so the shadow is as long as the vehicle is.
         VehicleShadow.Draw(drawLoc, heading, def.size);
-
-        // Pass the leftover angle so the body keeps turning between the four sprites.
         Graphic.Draw(drawLoc, rot, this, heading - rot.AsAngle);
-
         GetComp<CompVehicleWeapons>()?.DrawTurrets(drawLoc, heading, rot);
     }
 
@@ -126,13 +116,11 @@ public class Vehicle : ThingWithComps, IRenameable {
     }
 
     public override IEnumerable<Gizmo> GetGizmos() {
-        // First, before everything the comps contribute: parking is what a vehicle is asked to do most.
         yield return new Command_Action {
             defaultLabel = "Axle_Park".Translate(),
             defaultDesc = "Axle_ParkDesc".Translate(),
             icon = TexCommand.Install,
             hotKey = KeyBindingDefOf.Misc1,
-            // A vehicle on its way out of the map must not be re-parked: the trip owns its pathing.
             Disabled = GetComp<CompVehicleWorldTravel>()?.Departing == true,
             disabledReason = "Axle_DepartDisabled".Translate(),
             action = () => {

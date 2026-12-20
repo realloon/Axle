@@ -5,7 +5,6 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>Crew and cargo stay inside the vehicle; only the vehicle changes owner.</summary>
 public static class VehicleWorldTravel {
     public static void OrderToTile(VehicleWorldObject vehicle, PlanetTile tile,
         VehicleArrivalAction? arrivalAction = null) {
@@ -19,7 +18,6 @@ public static class VehicleWorldTravel {
         world.Tile = vehicle.Map.Tile;
         world.TakeVehicle(vehicle);
 
-        // Only now is the object complete enough to be seen by anything else in the world.
         Find.WorldObjects.Add(world);
         OrderToTile(world, destination, arrivalAction);
     }

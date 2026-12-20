@@ -14,7 +14,6 @@ namespace Axle.World;
 /// </remarks>
 [StaticConstructorOnStartup]
 public abstract class VehicleArrivalAction : IExposable {
-    /// <summary>Vanilla's own command art, for the actions it also offers as commands.</summary>
     protected static readonly Texture2D TradeIcon = ContentFinder<Texture2D>.Get("UI/Commands/Trade");
 
     protected static readonly Texture2D AttackIcon = ContentFinder<Texture2D>.Get("UI/Commands/AttackSettlement");
@@ -25,10 +24,8 @@ public abstract class VehicleArrivalAction : IExposable {
 
     public abstract string ReportString { get; }
 
-    /// <summary>Shown on the command; actions vanilla only offers in a menu leave this as the label.</summary>
     protected virtual string Description => Label;
 
-    /// <summary>The command art, or null for an action vanilla has no command for.</summary>
     public virtual Texture2D? Icon => null;
 
     public virtual FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) => true;

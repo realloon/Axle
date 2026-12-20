@@ -67,7 +67,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
     public List<CargoBay> bays = [];
 
-    /// <summary>What the player asked for but is not aboard yet, in vanilla's transferable form.</summary>
     public List<TransferableOneWay> toLoad = [];
 
     private bool notifiedCantLoadMore;
@@ -126,12 +125,10 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         }
     }
 
-    /// <summary>Cancels fetching, not unloading: whatever is already aboard stays aboard.</summary>
     public void CancelLoad() {
         toLoad.Clear();
         notifiedCantLoadMore = false;
 
-        // Same way vanilla's contents tab stops haulers mid-trip.
         var pawns = parent.Map.mapPawns.AllPawnsSpawned;
         foreach (var pawn in pawns) {
             if (pawn.CurJobDef == JobDefOf.HaulToContainer
@@ -142,7 +139,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         }
     }
 
-    /// <summary>Kilograms the cargo bay could still take, counting only what is aboard.</summary>
     public float FreeCargoMass {
         get {
             var bay = Bay(CargoBayKind.Cargo);
@@ -159,7 +155,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         }
     }
 
-    /// <summary>Whether any bay would take this at all - the filter the Load dialog lists items by.</summary>
     public bool Accepts(Thing thing) {
         foreach (var bay in bays) {
             if (bay.Accepts(thing)) {
@@ -189,7 +184,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     public void AddToTheToLoadList(TransferableOneWay transferable, int count) {
         if (!transferable.HasAnyThing || count <= 0) return;
 
-        // A freshly written order deserves its own chance to report that it cannot be fulfilled.
         notifiedCantLoadMore = false;
 
         var existing = TransferableUtility.TransferableMatching(transferable.AnyThing, toLoad,
@@ -223,7 +217,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         existing.AdjustBy(-Math.Min(existing.CountToTransfer, count));
     }
 
-    /// <summary>One way out of the hold, so every caller keeps ownership straight and plays the same exit sound.</summary>
     public void Drop(Thing thing, int count) {
         // Riders leave beside the vehicle: while it is driving its cells are not blocked, so an unqualified
         // Near drop would put a departing pawn under the hull. TryDrop then keeps it in the hold if nothing fits.
@@ -233,15 +226,13 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     }
 
     /// <summary>
-    /// Called by the hold for every arrival. Plan upkeep must hang off this, not off CargoBay.TryAdd, or
-    /// hauled goods would never leave the "to load" list and a hauler would chase them forever.
+    /// Plan upkeep hangs off this rather than CargoBay.TryAdd so hauled goods are subtracted from toLoad too.
     /// </summary>
     public void Notify_ItemAdded(Thing item) {
         if (parent.Spawned && item is Pawn && Props.pawnLoadedSound != null) {
             Props.pawnLoadedSound.PlayOneShot(new TargetInfo(parent.Position, parent.Map));
         }
 
-        // Progress was made, so a later stall deserves telling again.
         notifiedCantLoadMore = false;
         SubtractFromToLoadList(item, item.stackCount);
     }
@@ -282,7 +273,6 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
             return;
         }
 
-        // Scribing a collection hands back no list at all when there was nothing in it.
         toLoad ??= [];
     }
 
@@ -339,8 +329,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) {
         base.PostDeSpawn(map, mode);
 
-        // A vehicle that is replaced (minified, say) keeps its contents; anything else drops them rather
-        // than taking riders with it.
+        // WillReplace is used when moving the vehicle into VehicleWorldObject; keep its contents aboard.
         if (mode == DestroyMode.WillReplace) return;
 
         hold.TryDropAll(parent.Position, map, ThingPlaceMode.Near);

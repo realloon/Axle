@@ -14,7 +14,6 @@ namespace Axle.World;
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Attack : VehicleArrivalAction {
-    /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
     [UsedImplicitly]

@@ -6,13 +6,7 @@ using Axle.Pathing;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// Executes a planned motion sequence (<see cref="VehicleStep"/>) for one vehicle. It owns the continuous
-/// pose and replays exactly the primitives the planner emitted (straight drive/reverse, circular arcs and
-/// in-place pivots), so it never invents motion of its own.
-/// </summary>
 public class VehiclePathFollower : IExposable {
-    /// <summary>Do not let our body overlap <see cref="Other"/> near <see cref="Crossing"/>.</summary>
     public readonly record struct Hold(Vehicle Other, Vector3 Crossing);
 
     private readonly List<VehicleStep> steps = [];

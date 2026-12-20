@@ -11,7 +11,6 @@ namespace Axle.World;
 /// set off - losing a loaded vehicle to a stray terrain change is not acceptable.
 /// </remarks>
 public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
-    /// <summary>How far ahead vanilla looks for a newly impassable tile.</summary>
     private const int NodeLookahead = 20;
 
     private bool moving;
@@ -76,7 +75,6 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         }
     }
 
-    /// <summary>Ticks to cross one tile: vanilla's caravan unit.</summary>
     private int TicksPerTile => owner.Vehicle.props.worldTicksPerTile;
 
     public void ExposeData() {
@@ -263,11 +261,10 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         nextTileCostTotal = nextTileCostLeft = CostToMove(owner.Tile, nextTile);
     }
 
-    /// <summary>Vanilla's terrain, road and season arithmetic, which needs no caravan.</summary>
     private int CostToMove(PlanetTile start, PlanetTile end) =>
         Caravan_PathFollower.CostToMove(TicksPerTile, start, end);
 
-    /// <summary>One cost unit per tick, but never less than a 1/30000th slice of the leg (vanilla's cap).</summary>
+    /// <summary>One cost unit per tick, floored at 1/MaxMoveTicks of the leg (matching vanilla).</summary>
     private float CostToPayThisTick() {
         var pay = 1f;
         if (DebugSettings.fastCaravans) {
@@ -278,8 +275,6 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         return pay < minimum ? minimum : pay;
     }
 
-    /// <summary>Vanilla's shape: take the action aside before stopping, then run it if it is still valid at
-    /// the tile actually reached.</summary>
     private void PatherArrived() {
         var action = arrivalAction;
         StopDead();

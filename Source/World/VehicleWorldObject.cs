@@ -17,7 +17,6 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
 
     public VehicleWorldPathFollower follower;
 
-    /// <summary>The sole vehicle; this object is only ever added to the world with it already aboard.</summary>
     public Vehicle Vehicle => (Vehicle)contents[0];
 
     public CompVehicleCargo Cargo => Vehicle.GetComp<CompVehicleCargo>();
@@ -72,17 +71,11 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
         return string.Join("\n", lines);
     }
 
-    /// <remarks>
-    /// Entering a map is not offered here: the world map's right-click carries the arrival actions, including
-    /// one for the tile the vehicle is already standing on.
-    /// </remarks>
     public override IEnumerable<Gizmo> GetGizmos() {
         foreach (var gizmo in base.GetGizmos()) {
             yield return gizmo;
         }
 
-        // As vanilla does for a caravan at a settlement. Only actions with command art appear; the rest live in
-        // the menu.
         if (Find.WorldObjects.MapParentAt(Tile) is { } mapParent) {
             foreach (var action in VehicleArrivalAction.ActionsFor(mapParent).Where(action => action.Icon != null)) {
                 yield return action.CommandFor(this);

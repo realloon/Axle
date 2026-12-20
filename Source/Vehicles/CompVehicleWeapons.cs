@@ -6,12 +6,8 @@ using Verse.AI;
 
 namespace Axle.Vehicles;
 
-/// <summary>
-/// The vehicle's armament, as turrets and the weapons coaxially mounted on them.
-/// </summary>
 [UsedImplicitly]
 public class CompVehicleWeapons : ThingComp {
-    /// <summary>Vanilla's interval between target scans.</summary>
     private const int TargetScanInterval = 15;
 
     private List<TurretStation> turrets = [];
@@ -54,10 +50,6 @@ public class CompVehicleWeapons : ThingComp {
         Scribe_Collections.Look(ref turrets, "turrets", LookMode.Deep);
     }
 
-    /// <summary>
-    /// Draws every turret at its own mount, turned by its own aim. The mount offset is applied in the body's frame
-    /// - where the hull it is bolted to is - while the sprite faces the turret's own aim.
-    /// </summary>
     public void DrawTurrets(Vector3 drawLoc, float heading, Rot4 rot) {
         foreach (var turret in turrets) {
             var material = VehicleWeaponMaterials.For(turret.props.texPath);
@@ -109,8 +101,6 @@ public class CompVehicleWeapons : ThingComp {
             foreach (var weapon in turret.Weapons) {
                 if (weapon.Verb is null) continue;
 
-                // One gizmo per weapon: its commands are nested as quarters of a single cell rather than
-                // drawn as a separate button each.
                 var commands = new Command_VehicleWeapon { station = weapon };
 
                 commands.Add(new Command_Target {
@@ -152,14 +142,12 @@ public class CompVehicleWeapons : ThingComp {
         }
     }
 
-    /// <summary>
-    /// A weapon's commands, laid out in the four quarters of one ordinary-sized gizmo, in reading order. The
-    /// quarters are drawn here because a command draws itself full-height and cannot fit in one, but clicks are
-    /// handed to the command itself, so targeting and toggling stay vanilla's.
-    /// </summary>
     // ReSharper disable once InconsistentNaming
     private static readonly Vector2[] Quarters = [new(0f, 0f), new(1f, 0f), new(0f, 1f), new(1f, 1f)];
 
+    /// <summary>
+    /// Renders a weapon's commands in the four quarters of a single gizmo while delegating click handling to each command.
+    /// </summary>
     // ReSharper disable once InconsistentNaming
     private class Command_VehicleWeapon : Gizmo {
         public WeaponStation station = null!;
@@ -176,7 +164,6 @@ public class CompVehicleWeapons : ThingComp {
 
             Text.Font = GameFont.Tiny;
 
-            // One vanilla command background for the whole gizmo, with the parts nested inside it.
             GUI.color = Color.white;
             GenUI.DrawTextureWithMaterial(cell, parts[0].BGTexture, null);
 
@@ -305,14 +292,12 @@ public class CompVehicleWeapons : ThingComp {
 
         public bool holdFire;
 
-        /// <summary>What this weapon is engaging, and so what the turret carrying it aims at.</summary>
         public LocalTargetInfo Target => forcedTarget.IsValid ? forcedTarget : target;
 
         public LocalTargetInfo ForcedTarget => forcedTarget;
 
         public Verb? Verb { get; private set; }
 
-        /// <summary>The weapon's name, from the verb it fires, so every command can say which weapon it is for.</summary>
         public string LabelCap => Verb?.verbProps.label.NullOrEmpty() == false
             ? Verb.verbProps.label.CapitalizeFirst()
             : "";
@@ -507,9 +492,7 @@ public class VehicleTurretProps {
     [UsedImplicitly] public Vector2 drawSize = new(3f, 3f);
 
     /// <summary>
-    /// Where the turret is bolted, in the body's own frame: x to its right, z towards its nose. Two of them
-    /// because the north/south pair and the east/west one are mirrored images, so the south and west cases
-    /// follow by flipping the sideways part.
+    /// Turret mount offset in the body frame (x right, y forward). East/West share one offset with West flipping x.
     /// </summary>
     [UsedImplicitly] public Vector2 mountOffsetVertical = new(0f, -0.3f);
 
@@ -523,7 +506,6 @@ public class VehicleTurretProps {
 
 [UsedImplicitly]
 public class VehicleWeaponProps {
-    /// <summary>Which of the def's verbs this weapon fires, in declaration order.</summary>
     [UsedImplicitly] public int verbIndex;
 
     /// <summary>

@@ -12,8 +12,6 @@ namespace Axle.HarmonyPatches;
 /// heading, so place the four corner quads on its oriented footprint.
 /// </summary>
 [HarmonyPatch(typeof(SelectionDrawer), nameof(SelectionDrawer.DrawSelectionBracketFor))]
-// The static Material has to be built on the main thread; without this the type's initializer can run
-// wherever it is first touched.
 [StaticConstructorOnStartup]
 // ReSharper disable once InconsistentNaming
 public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
@@ -34,7 +32,6 @@ public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
     private static void DrawOriented(Vehicle vehicle, Material? overrideMat) {
         var center = vehicle.DrawPos;
 
-        // The same short "jump" vanilla applies when a thing is selected.
         var jump = SelectionDrawer.SelectTimes.TryGetValue(vehicle, out var selectedAt)
             ? MathF.Max(0f, 1f - (Time.realtimeSinceStartup - selectedAt) / 0.07f)
             : vehicle.def.deselectedSelectionBracketFactor;
@@ -48,11 +45,9 @@ public static class Patch_SelectionDrawer_DrawSelectionBracketFor {
 
         var cornerRotation = 0f;
         for (var i = 0; i < 4; i++) {
-            // Corner order matches vanilla: (-x,-z), (+x,-z), (+x,+z), (-x,+z).
             var localX = i is 0 or 3 ? -halfX : halfX;
             var localZ = i is 0 or 1 ? -halfZ : halfZ;
 
-            // Rotate the corner offset into world space (+z is forward, +x is right).
             var worldX = localX * cos + localZ * sin;
             var worldZ = -localX * sin + localZ * cos;
 

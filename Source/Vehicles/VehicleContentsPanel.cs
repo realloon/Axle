@@ -17,12 +17,10 @@ public static class VehicleContentsPanel {
     private const float RowButtonSize = 24f;
     private const float IconSize = 28f;
 
-    /// <summary>Vanilla's own colours for a contents row, so a row looks like every other contents row.</summary>
     private static readonly Color LabelColor = ITab_Pawn_Gear.ThingLabelColor;
 
     private static readonly Color HighlightColor = ITab_Pawn_Gear.HighlightColor;
 
-    /// <summary><paramref name="allowRemove"/> is true only on the local map.</summary>
     public static void Draw(Vector2 size, CompVehicleCargo cargo, bool allowRemove, ref Vector2 scrollPosition,
         ref float lastDrawnHeight) {
         var outRect = new Rect(Vector2.zero, size).ContractedBy(10f);
@@ -60,7 +58,6 @@ public static class VehicleContentsPanel {
         var buttonY = rect.y + (rect.height - RowButtonSize) / 2f;
 
         if (drop != null) {
-            // Vanilla's two buttons: the count one only for a stack.
             if (thing.stackCount != 1 && Widgets.ButtonImage(
                     new Rect(rect.x + rect.width - RowButtonSize, buttonY, RowButtonSize, RowButtonSize),
                     CaravanThingsTabUtility.AbandonSpecificCountButtonTex)) {

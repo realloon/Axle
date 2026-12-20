@@ -13,7 +13,6 @@ namespace Axle.World;
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Trade : VehicleArrivalAction {
-    /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private Settlement settlement = null!;
 
     [UsedImplicitly]
@@ -40,7 +39,6 @@ public class VehicleArrivalAction_Trade : VehicleArrivalAction {
         return CanTradeWith(vehicle, settlement);
     }
 
-    /// <summary>Vanilla's own wording for this command, since it is the same command.</summary>
     protected override string Description => "CommandTradeDesc".Translate();
 
     public override Texture2D Icon => TradeIcon;
@@ -62,7 +60,6 @@ public class VehicleArrivalAction_Trade : VehicleArrivalAction {
             return false;
         }
 
-        // Vanilla's own reason for saying no, so the two read the same.
         return VehicleTradeUtility.HasNegotiator(vehicle)
             ? true
             : FloatMenuAcceptanceReport.WithFailMessage("CommandTradeFailNoNegotiator".Translate());

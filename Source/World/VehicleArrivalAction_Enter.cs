@@ -7,12 +7,8 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <summary>
-/// Drives into the map on the destination tile once the vehicle gets there; the vehicle's "Enter colony".
-/// </summary>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Enter : VehicleArrivalAction {
-    /// <summary>Assigned by the scribe on load, which is what the parameterless constructor is for.</summary>
     private MapParent mapParent = null!;
 
     [UsedImplicitly]
@@ -22,7 +18,6 @@ public class VehicleArrivalAction_Enter : VehicleArrivalAction {
         this.mapParent = mapParent;
     }
 
-    /// <summary>Vanilla's wording for this action, so it reads the same as a caravan's.</summary>
     protected override string Label => "EnterMap".Translate(mapParent.Label);
 
     public override string ReportString => "Axle_DrivingInto".Translate(mapParent.Label);
@@ -51,7 +46,6 @@ public class VehicleArrivalAction_Enter : VehicleArrivalAction {
         Scribe_References.Look(ref mapParent, "mapParent");
     }
 
-    /// <summary>The same conditions vanilla requires before entering: a real map, and no enter cooldown.</summary>
     private static FloatMenuAcceptanceReport CanEnter(MapParent mapParent) {
         if (!mapParent.Spawned || !mapParent.HasMap) {
             return false;

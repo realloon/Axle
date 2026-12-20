@@ -4,10 +4,6 @@ using Axle.Vehicles;
 
 namespace Axle.World;
 
-/// <remarks>
-/// Vanilla's world-map trade (Settlement_TraderTracker) is written entirely against Caravan and dereferences
-/// the negotiator's one without checking, so a crew member riding inside a vehicle would crash it.
-/// </remarks>
 public static class VehicleTradeUtility {
     public static VehicleWorldObject? VehicleCarrying(Pawn pawn) => pawn.ParentHolder is CompVehicleCargo cargo
         ? cargo.parent.ParentHolder as VehicleWorldObject

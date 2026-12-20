@@ -50,7 +50,6 @@ public class CompVehicleWorldTravel : ThingComp {
 
         var vehicle = (Vehicle)parent;
 
-        // No second trip while one is already under way: the way out is Cancel trip.
         if (!Departing) {
             yield return new Command_Action {
                 defaultLabel = "Axle_Depart".Translate(),
@@ -77,7 +76,6 @@ public class CompVehicleWorldTravel : ThingComp {
         vehicle.follower.SetDestination(vehicle.Position);
     }
 
-    /// <summary>Vanilla's launch shape (CompLaunchable.StartChoosingDestination): nothing is ordered until a tile is picked.</summary>
     private void ChooseDestination(Vehicle vehicle) {
         var origin = vehicle.Tile;
         CameraJumper.TryJump(CameraJumper.GetWorldTarget(new GlobalTargetInfo(origin)));
