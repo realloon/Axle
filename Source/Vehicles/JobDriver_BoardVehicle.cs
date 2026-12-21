@@ -39,7 +39,8 @@ public class JobDriver_BoardVehicle : JobDriver {
             if (report.Accepted) return;
 
             // The seat can be taken while the pawn walks over, so say what actually went wrong.
-            Messages.Message("Axle_CannotBoard".Translate(report.Reason), pawn, MessageTypeDefOf.RejectInput,
+            Messages.Message("Axle_CannotBoard".Translate(report.Reason.Named("REASON")), pawn,
+                MessageTypeDefOf.RejectInput,
                 historical: false);
             EndJobWith(JobCondition.Incompletable);
         };

@@ -58,11 +58,16 @@ public class CompVehicleScare : ThingComp {
         Rand.Chance(pawn.RaceProps.leaveMapOnFleeChance);
 
     private static bool Frightens(Vehicle vehicle, Pawn pawn, float radiusSquared) {
-        if (pawn.Dead || pawn.Downed || pawn.Drafted || !pawn.Awake()) {
+        if (pawn.Dead || pawn.Downed || pawn.Drafted || !pawn.Awake() || pawn.InMentalState ||
+            pawn.RaceProps.IsMechanoid) {
             return false;
         }
 
         if (pawn.CurJobDef == JobDefOf.Flee || pawn.CurJobDef == JobDefOf.FleeAndCower) {
+            return false;
+        }
+
+        if (pawn.CurJobDef == AxleJobDefOf.Axle_BoardVehicle && pawn.CurJob?.targetA.Thing == vehicle) {
             return false;
         }
 

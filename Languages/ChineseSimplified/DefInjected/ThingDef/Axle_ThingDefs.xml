@@ -2,12 +2,11 @@
 <LanguageData>
   <Axle_TestVehicle.label>Axle 测试载具</Axle_TestVehicle.label>
   <Axle_TestVehicle.description>用于开发 Axle 框架的调试载具。</Axle_TestVehicle.description>
-  <!-- Indexes follow the comps order in Defs/Vehicle.xml: 0 is CompProperties_VehicleCargo, whose bays
-       list holds the crew bay first and the cargo bay second. -->
-  <Axle_TestVehicle.comps.0.bays.0.label>乘员舱</Axle_TestVehicle.comps.0.bays.0.label>
-  <Axle_TestVehicle.comps.0.bays.1.label>货舱</Axle_TestVehicle.comps.0.bays.1.label>
+  <!-- Indexes follow the comps order in Defs/Vehicle.xml: 0 is CompEquippable, 1 is CompProperties_VehicleCargo. -->
+  <Axle_TestVehicle.comps.1.bays.0.label>乘员舱</Axle_TestVehicle.comps.1.bays.0.label>
+  <Axle_TestVehicle.comps.1.bays.1.label>货舱</Axle_TestVehicle.comps.1.bays.1.label>
   <Axle_ParkedBlocker.label>停放的载具</Axle_ParkedBlocker.label>
-  <Axle_ParkedBlocker.description>停下的载具在地图上占据的隐形足迹。它阻挡移动与射击，并能提供掩体，因此小人可以依托停放的载具作战。</Axle_ParkedBlocker.description>
+  <Axle_ParkedBlocker.description>停下的载具在地图上占据的隐形足迹，用于阻挡小人站立与寻路通行。</Axle_ParkedBlocker.description>
   <!-- The grenade launchers, and the shell they fire. -->
   <Axle_TestVehicle.verbs.1.label>左榴弹发射器</Axle_TestVehicle.verbs.1.label>
   <Axle_TestVehicle.verbs.2.label>右榴弹发射器</Axle_TestVehicle.verbs.2.label>

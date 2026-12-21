@@ -34,7 +34,7 @@ public static class Patch_Selector_HandleMapClicks {
             // A departing vehicle ignores move orders; report it rather than swallowing the click.
             if (vehicle.GetComp<CompVehicleWorldTravel>()?.Departing == true) {
                 refused = true;
-                Messages.Message("Axle_LeavingForWorldMap".Translate(vehicle.LabelShort), vehicle,
+                Messages.Message("Axle_LeavingForWorldMap".Translate(vehicle.LabelShort.Named("VEHICLE")), vehicle,
                     MessageTypeDefOf.RejectInput, historical: false);
                 continue;
             }

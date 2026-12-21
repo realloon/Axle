@@ -44,7 +44,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         new(-1, 1),
     ];
 
-    private const int SearchBuckets = 8;
+    private const int SearchBuckets = VehicleNavigationGrid.HeadingBuckets;
     private const int FullRebuildThreshold = 1024;
     private const float MinArcRadius = 0.8f;
 
@@ -135,7 +135,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         }
     }
 
-    public void Precache(ThingDef def, VehicleProperties props) => EnsureGrid(def, props);
+    public void Precache(ThingDef def) => EnsureGrid(def);
 
     public void Register(Vehicle vehicle) {
         EnsureInitialized();
@@ -146,6 +146,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     public void Unregister(Vehicle vehicle) {
         vehicles.Remove(vehicle);
+        claims.Remove(vehicle);
 
         if (parked.TryGetValue(vehicle, out var footprint)) {
             if (initialized) {
@@ -153,6 +154,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             }
 
             parked.Remove(vehicle);
+            ParkedRevision += 1;
         }
 
         DespawnBlockers(vehicle);
@@ -161,8 +163,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     public bool CanPark(Vehicle vehicle, IntVec3 cell, int bucket) {
         if (!CanFit(vehicle, cell, bucket)) return false;
 
-        var step = 360f / Math.Max(1, vehicle.props.orientationBuckets);
-        FootprintIndices(vehicle.def.size, bucket * step, cell, claimScratch);
+        FootprintIndices(vehicle.def.size, bucket * VehicleNavigationGrid.BucketAngleStep, cell, claimScratch);
 
         foreach (var v in vehicles) {
             if (v == vehicle || !v.Spawned || !v.follower.Moving) continue;
@@ -173,8 +174,8 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
         foreach (var (other, claim) in claims) {
             if (other == vehicle || !other.Spawned) continue;
-            var otherStep = 360f / Math.Max(1, other.props.orientationBuckets);
-            FootprintIndices(other.def.size, claim.Bucket * otherStep, claim.Cell, otherScratch);
+            FootprintIndices(other.def.size, claim.Bucket * VehicleNavigationGrid.BucketAngleStep, claim.Cell,
+                otherScratch);
             if (claimScratch.Overlaps(otherScratch)) return false;
         }
 
@@ -209,8 +210,8 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
                     other.follower.PathIndex, out var point)) continue;
 
             var crossing = new Vector3(point.x, 0f, point.y);
-            var myEta = Horizontal(vehicle.follower.DrawPosition, crossing) / vehicle.props.moveSpeed;
-            var theirEta = Horizontal(other.follower.DrawPosition, crossing) / other.props.moveSpeed;
+            var myEta = Horizontal(vehicle.follower.Position, crossing) / vehicle.props.moveSpeed;
+            var theirEta = Horizontal(other.follower.Position, crossing) / other.props.moveSpeed;
 
             if (myEta <= theirEta) {
                 other.follower.AddHold(new VehiclePathFollower.Hold(vehicle, crossing));
@@ -407,13 +408,13 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             return;
         }
 
-        var grid = EnsureGrid(vehicle.def, vehicle.props);
+        var grid = EnsureGrid(vehicle.def);
         BuildOccupied(vehicle, grid);
         parkedCount.AsSpan().CopyTo(parkedSnapshot);
         var generation = asyncScratch!.NextGeneration();
         var startPos = request.follower.Position;
         var startHeading = request.follower.Heading;
-        var startBucket = HeadingToBucket(startHeading, grid.buckets);
+        var startBucket = VehicleNavigationGrid.HeadingToBucket(startHeading);
 
         var hasActiveArc = request.follower.TryGetActiveArc(out var activeArc, out var activeArcProgress);
         var activeArcEndCell = 0;
@@ -423,7 +424,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             var endInt = new IntVec3((int)MathF.Floor(activeArc.Target.x), 0, (int)MathF.Floor(activeArc.Target.y));
             if (endInt.InBounds(map)) {
                 activeArcEndCell = map.cellIndices.CellToIndex(endInt);
-                activeArcEndBucket = HeadingToBucket(activeArc.Heading, grid.buckets);
+                activeArcEndBucket = VehicleNavigationGrid.HeadingToBucket(activeArc.Heading);
                 activeArcRemainingCost =
                     (int)MathF.Round(activeArc.ArcLength * Math.Clamp(1f - activeArcProgress, 0f, 1f) * 1000f);
             } else {
@@ -469,7 +470,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     /// O(1) vanilla region-graph pre-check: rejects goals in sealed rooms or unreachable islands
     /// immediately before scheduling the full vehicle A* search.
     /// </summary>
-    private bool CanRegionReach(Vehicle vehicle, IntVec3 startCell, IntVec3 goal) {
+    public bool CanRegionReach(Vehicle vehicle, IntVec3 startCell, IntVec3 goal) {
         if (!goal.InBounds(map)) return false;
         if (startCell == goal) return true;
 
@@ -558,8 +559,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     private void EmitSteps(Vehicle vehicle, Vector2 startPos, float curHeading, bool continuedArc,
         IntVec3 goalCell, int goalHeading, ReadOnlySpan<RawLeg> legs, List<VehicleStep> steps) {
         using (FrameProfiler.Scope("Axle.Pathing.EmitSteps")) {
-            var buckets = Math.Max(1, vehicle.props.orientationBuckets);
-            var bucketStep = 360f / buckets;
+            const float bucketStep = VehicleNavigationGrid.BucketAngleStep;
             var livePos = continuedArc
                 ? startPos
                 : new Vector2(vehicle.follower.Position.x, vehicle.follower.Position.z);
@@ -571,7 +571,8 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
                 var legEnd = CellCenter(map.cellIndices.IndexToCell(leg.EndCell));
                 var legHeading = LegHeading(legStart, legEnd, leg.Reverse);
 
-                if (k < legs.Length - 1 && !leg.Reverse && !legs[k + 1].Reverse && leg.EndIsHub) {
+                if (k < legs.Length - 1 && !leg.Reverse && !legs[k + 1].Reverse && leg.EndIsHub &&
+                    CanAlignHeading(vehicle, curPos, curHeading, legHeading)) {
                     var nextEnd = CellCenter(map.cellIndices.IndexToCell(legs[k + 1].EndCell));
                     var nextHeading = LegHeading(legEnd, nextEnd, false);
                     var deltaDeg = Mathf.DeltaAngle(legHeading, nextHeading);
@@ -588,7 +589,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
                             var leadDist = k == 0 ? Vector2.Distance(livePos, t1) : Vector2.Distance(curPos, t1);
                             if (leadDist > 0.05f) {
-                                steps.Add(VehicleStep.Drive(t1, legHeading));
+                                steps.Add(VehicleStep.Drive(t1, curHeading));
                             }
 
                             steps.Add(arc);
@@ -603,9 +604,10 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
                 var moveDist = k == 0 ? Vector2.Distance(livePos, legEnd) : Vector2.Distance(curPos, legEnd);
                 if (moveDist > 0.01f) {
+                    // Use curHeading (not legHeading) so non-pivotable escape slides validate against the hull's actual heading.
                     steps.Add(leg.Reverse
-                        ? VehicleStep.Reverse(legEnd, legHeading)
-                        : VehicleStep.Drive(legEnd, legHeading));
+                        ? VehicleStep.Reverse(legEnd, curHeading)
+                        : VehicleStep.Drive(legEnd, curHeading));
                     curPos = legEnd;
                 }
             }
@@ -614,11 +616,18 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             // so stopped footprints and cover cells stay predictable for players and pawns.
             var finalAngle = goalHeading >= 0
                 ? goalHeading * bucketStep
-                : HeadingToBucket(curHeading, buckets) * bucketStep;
+                : VehicleNavigationGrid.HeadingToBucket(curHeading) * bucketStep;
             if (MathF.Abs(Mathf.DeltaAngle(curHeading, finalAngle)) > 0.5f && IsPivotFree(vehicle, goalCell)) {
                 steps.Add(VehicleStep.Rotate(curPos, finalAngle));
             }
         }
+    }
+
+    private bool CanAlignHeading(Vehicle vehicle, Vector2 at, float curHeading, float targetHeading) {
+        if (MathF.Abs(Mathf.DeltaAngle(curHeading, targetHeading)) <= 0.5f) return true;
+
+        var cell = new IntVec3((int)MathF.Floor(at.x), 0, (int)MathF.Floor(at.y));
+        return IsPivotFree(vehicle, cell);
     }
 
     private void EmitRotateIfNeeded(Vehicle vehicle, Vector2 at, ref float curHeading, float targetHeading,
@@ -680,7 +689,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         return reverse ? Mathf.Repeat(angle + 180f, 360f) : angle;
     }
 
-    private VehicleNavigationGrid EnsureGrid(ThingDef def, VehicleProperties props) {
+    private VehicleNavigationGrid EnsureGrid(ThingDef def) {
         EnsureInitialized();
         if (grids.TryGetValue(def, out var grid)) {
             return grid;
@@ -690,7 +699,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             RebuildSnapshots();
         }
 
-        grid = new VehicleNavigationGrid(def, props.orientationBuckets);
+        grid = new VehicleNavigationGrid(def);
         grid.Build(map.Size.x, map.Size.z, costSnapshot, fenceSnapshot, parkedCount);
         grids[def] = grid;
 
@@ -727,8 +736,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     private bool CanFit(Vehicle vehicle, IntVec3 cell, int bucket) {
         if (!cell.InBounds(map)) return false;
 
-        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
-        bucket = (bucket % buckets + buckets) % buckets;
+        bucket = VehicleNavigationGrid.NormalizeBucket(bucket);
 
         if (grids.TryGetValue(vehicle.def, out var grid)) {
             var n = grid.buckets;
@@ -736,7 +744,8 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
         }
 
         footprintScratch.Clear();
-        OrientedFootprint(vehicle.def.size, bucket * (360f / buckets), footprintScratch);
+        VehicleNavigationGrid.CollectFootprintOffsets(vehicle.def.size,
+            bucket * VehicleNavigationGrid.BucketAngleStep, footprintScratch);
         foreach (var offset in CollectionsMarshal.AsSpan(footprintScratch)) {
             if (ParkedAt(vehicle, cell + offset)) return false;
         }
@@ -747,7 +756,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     private void FootprintIndices(IntVec2 size, float heading, IntVec3 cell, HashSet<int> into) {
         into.Clear();
         footprintScratch.Clear();
-        OrientedFootprint(size, heading, footprintScratch);
+        VehicleNavigationGrid.CollectFootprintOffsets(size, heading, footprintScratch);
         foreach (var offset in CollectionsMarshal.AsSpan(footprintScratch)) {
             var c = cell + offset;
             if (c.InBounds(map)) into.Add(map.cellIndices.CellToIndex(c));
@@ -880,7 +889,7 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
 
     private void Mark(ParkedFootprint footprint, IntVec2 size) {
         footprint.cells.Clear();
-        OrientedFootprint(size, footprint.heading, footprint.cells);
+        VehicleNavigationGrid.CollectFootprintOffsets(size, footprint.heading, footprint.cells);
         foreach (var offset in CollectionsMarshal.AsSpan(footprint.cells)) {
             var c = footprint.cell + offset;
             if (!c.InBounds(map)) continue;
@@ -896,28 +905,6 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
             var idx = map.cellIndices.CellToIndex(c);
             parkedCount[idx] = (byte)(parkedCount[idx] - 1);
         }
-    }
-
-    private static void OrientedFootprint(IntVec2 size, float heading, List<IntVec3> into) {
-        var halfW = size.x * 0.5f - VehicleNavigationGrid.BodyInset;
-        var halfH = size.z * 0.5f - VehicleNavigationGrid.BodyInset;
-        var r = (int)MathF.Ceiling(MathF.Sqrt(halfW * halfW + halfH * halfH)) + 1;
-        var (s, c) = MathF.SinCos(float.DegreesToRadians(heading));
-
-        for (var dx = -r; dx <= r; dx++) {
-            for (var dz = -r; dz <= r; dz++) {
-                var u = dx * c - dz * s;
-                var v = dx * s + dz * c;
-                if (MathF.Abs(u) <= halfW && MathF.Abs(v) <= halfH) {
-                    into.Add(new IntVec3(dx, 0, dz));
-                }
-            }
-        }
-    }
-
-    private static int HeadingToBucket(float heading, int buckets) {
-        var b = (int)MathF.Round(heading / (360f / buckets));
-        return (b % buckets + buckets) % buckets;
     }
 
     public bool ValidateDrive(Vehicle vehicle, Vector2 from, Vector2 to, float heading) {

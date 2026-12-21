@@ -6,9 +6,14 @@ using Verse.AI;
 
 namespace Axle.Vehicles;
 
+[StaticConstructorOnStartup]
 [UsedImplicitly]
 public class CompVehicleWeapons : ThingComp {
     private const int TargetScanInterval = 15;
+
+    private static readonly Texture2D AttackTex = ContentFinder<Texture2D>.Get("UI/Commands/Attack");
+    private static readonly Texture2D HoldFireTex = ContentFinder<Texture2D>.Get("UI/Commands/HoldFire");
+    private static readonly Texture2D HaltTex = ContentFinder<Texture2D>.Get("UI/Commands/Halt");
 
     private List<TurretStation> turrets = [];
 
@@ -48,6 +53,9 @@ public class CompVehicleWeapons : ThingComp {
     public override void PostExposeData() {
         base.PostExposeData();
         Scribe_Collections.Look(ref turrets, "turrets", LookMode.Deep);
+        if (Scribe.mode == LoadSaveMode.PostLoadInit) {
+            turrets ??= [];
+        }
     }
 
     public void DrawTurrets(Vector3 drawLoc, float heading, Rot4 rot) {
@@ -107,7 +115,7 @@ public class CompVehicleWeapons : ThingComp {
                 commands.Add(new Command_Target {
                     defaultLabel = weapon.LabelCap,
                     defaultDesc = "CommandSetForceAttackTargetDesc".Translate(),
-                    icon = ContentFinder<Texture2D>.Get("UI/Commands/Attack"),
+                    icon = AttackTex,
                     hotKey = KeyBindingDefOf.Misc4,
                     targetingParams = new TargetingParameters {
                         canTargetPawns = true,
@@ -122,7 +130,7 @@ public class CompVehicleWeapons : ThingComp {
                 commands.Add(new Command_Toggle {
                     defaultLabel = "CommandHoldFire".Translate() + ": " + weapon.LabelCap,
                     defaultDesc = "CommandHoldFireDesc".Translate(),
-                    icon = ContentFinder<Texture2D>.Get("UI/Commands/HoldFire"),
+                    icon = HoldFireTex,
                     hotKey = KeyBindingDefOf.Misc6,
                     isActive = () => weapon.holdFire,
                     toggleAction = weapon.ToggleHoldFire,
@@ -132,7 +140,7 @@ public class CompVehicleWeapons : ThingComp {
                     commands.Add(new Command_Action {
                         defaultLabel = "CommandStopForceAttack".Translate() + ": " + weapon.LabelCap,
                         defaultDesc = "CommandStopForceAttackDesc".Translate(),
-                        icon = ContentFinder<Texture2D>.Get("UI/Commands/Halt"),
+                        icon = HaltTex,
                         hotKey = KeyBindingDefOf.Misc5,
                         action = weapon.ClearForcedTarget,
                     });
@@ -185,8 +193,12 @@ public class CompVehicleWeapons : ThingComp {
                 Widgets.DrawTextureFitted(rect.ContractedBy(5f), icon, 1f);
                 GUI.color = Color.white;
 
-                if (Widgets.ButtonInvisible(rect)) {
+                var hotkeyPressed = part.hotKey is { KeyDownEvent: true };
+                if (Widgets.ButtonInvisible(rect) || hotkeyPressed) {
                     part.ProcessInput(Event.current);
+                    if (hotkeyPressed) {
+                        Event.current.Use();
+                    }
                 }
 
                 TooltipHandler.TipRegion(rect, part.defaultDesc);
@@ -203,6 +215,7 @@ public class CompVehicleWeapons : ThingComp {
                 Text.Anchor = TextAnchor.UpperLeft;
             }
 
+            Text.Font = GameFont.Small;
             return new GizmoResult(GizmoState.Clear);
         }
     }
@@ -252,6 +265,9 @@ public class CompVehicleWeapons : ThingComp {
         public void ExposeData() {
             Scribe_Values.Look(ref aimAngle, "aimAngle");
             Scribe_Collections.Look(ref weapons, "weapons", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) {
+                weapons ??= [];
+            }
         }
 
         public Vector3 Position(Vector3 drawLoc, float heading, Rot4 rot) {
@@ -395,7 +411,9 @@ public class CompVehicleWeapons : ThingComp {
         public void Tick(Vehicle vehicle) {
             if (Verb == null) return;
 
-            if (forcedTarget.ThingDestroyed) {
+            if (forcedTarget is { IsValid: true, HasThing: true } &&
+                (forcedTarget.ThingDestroyed || forcedTarget.Thing is not { Spawned: true } ||
+                 forcedTarget.Thing.Map != vehicle.Map)) {
                 ClearForcedTarget();
             }
 
@@ -413,7 +431,7 @@ public class CompVehicleWeapons : ThingComp {
             // sights on what is coming, and gating the search too would leave it idle between kills.
             if (burstWarmupTicksLeft > 0) {
                 burstWarmupTicksLeft--;
-            } else if (!target.IsValid && vehicle.IsHashIntervalTick(TargetScanInterval)) {
+            } else if (!Target.IsValid && vehicle.IsHashIntervalTick(TargetScanInterval)) {
                 var found = AttackTargetFinder.BestShootTargetFromCurrentPosition(this,
                     TargetScanFlags.NeedThreat | TargetScanFlags.NeedAutoTargetable,
                     candidate => WantsToShoot(candidate, turret.vehicle)

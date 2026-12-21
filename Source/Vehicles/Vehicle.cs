@@ -64,7 +64,7 @@ public class Vehicle : ThingWithComps, IRenameable {
         factionInt = Faction.OfPlayer;
 
         var manager = map.GetComponent<VehiclePathingManager>();
-        manager?.Precache(def, props);
+        manager?.Precache(def);
         manager?.Register(this);
     }
 

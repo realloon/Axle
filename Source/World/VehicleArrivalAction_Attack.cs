@@ -14,7 +14,7 @@ namespace Axle.World;
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Attack : VehicleArrivalAction {
-    private Settlement settlement = null!;
+    private Settlement? settlement;
 
     [UsedImplicitly]
     public VehicleArrivalAction_Attack() {
@@ -24,9 +24,9 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
         this.settlement = settlement;
     }
 
-    protected override string Label => "AttackSettlement".Translate(settlement.Label);
+    protected override string Label => "AttackSettlement".Translate(settlement?.Label ?? "");
 
-    public override string ReportString => "Axle_DrivingToAttack".Translate(settlement.Label);
+    public override string ReportString => "Axle_DrivingToAttack".Translate((settlement?.Label ?? "").Named("TARGET"));
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);
@@ -34,7 +34,7 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
             return report;
         }
 
-        if (settlement.Tile != destinationTile) {
+        if (settlement == null || settlement.Tile != destinationTile) {
             return false;
         }
 
@@ -44,8 +44,11 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
     public override Texture2D Icon => AttackIcon;
 
     public override void Arrived(VehicleWorldObject vehicle) {
+        if (settlement == null) return;
+
         if (!settlement.HasMap) {
-            LongEventHandler.QueueLongEvent(() => AttackNow(vehicle, settlement),
+            var target = settlement;
+            LongEventHandler.QueueLongEvent(() => AttackNow(vehicle, target),
                 "GeneratingMapForNewEncounter", doAsynchronously: false, null);
             return;
         }
@@ -75,17 +78,21 @@ public class VehicleArrivalAction_Attack : VehicleArrivalAction {
     private static void AttackNow(VehicleWorldObject vehicle, Settlement settlement) {
         var generated = !settlement.HasMap;
         var map = GetOrGenerateMapUtility.GetOrGenerateMap(settlement.Tile, null);
+        var enteredVehicle = vehicle.Vehicle;
 
-        var letterText = "Axle_ReachedSettlement".Translate(vehicle.Label, settlement.Label).CapitalizeFirst();
+        var letterText =
+            "Axle_ReachedSettlement".Translate(vehicle.Label.Named("VEHICLE"), settlement.Label.Named("TARGET"))
+                .CapitalizeFirst();
         SettlementUtility.AffectRelationsOnAttacked(settlement, ref letterText);
         if (generated) {
             Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
         }
 
-        Find.LetterStack.ReceiveLetter("Axle_ArrivedToAttack".Translate(), letterText, LetterDefOf.NeutralEvent,
-            vehicle, settlement.Faction);
-        Find.GoodwillSituationManager.RecalculateAll(canSendHostilityChangedLetter: true);
-
         VehicleWorldTravel.Enter(vehicle, map);
+
+        var lookTarget = enteredVehicle.Spawned ? new LookTargets(enteredVehicle) : new LookTargets(vehicle);
+        Find.LetterStack.ReceiveLetter("Axle_ArrivedToAttack".Translate(), letterText, LetterDefOf.NeutralEvent,
+            lookTarget, settlement.Faction);
+        Find.GoodwillSituationManager.RecalculateAll(canSendHostilityChangedLetter: true);
     }
 }

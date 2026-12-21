@@ -1,6 +1,7 @@
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
+using Axle.Pathing;
 using Axle.Vehicles;
 
 namespace Axle.World;
@@ -30,7 +31,7 @@ public static class VehicleWorldTravel {
         var vehicle = world.Vehicle;
 
         if (!TryFindEdgeCell(vehicle, map, out var cell)) {
-            Messages.Message("Axle_NoEntryCell".Translate(vehicle.LabelShort),
+            Messages.Message("Axle_NoEntryCell".Translate(vehicle.LabelShort.Named("VEHICLE")),
                 MessageTypeDefOf.RejectInput, historical: false);
             return;
         }
@@ -110,11 +111,8 @@ public static class VehicleWorldTravel {
     /// <remarks>
     /// Facing out costs nothing: a footprint is centred on its position, so a half turn leaves the same rect.
     /// </remarks>
-    public static int OutwardBucket(Vehicle vehicle, Map map, IntVec3 cell) {
-        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
-        var step = 360f / buckets;
-        return (int)MathF.Round((InwardRot(map, cell).AsAngle + 180f) / step) % buckets;
-    }
+    public static int OutwardBucket(Map map, IntVec3 cell) =>
+        VehicleNavigationGrid.HeadingToBucket(InwardRot(map, cell).AsAngle + 180f);
 
     private static Rot4 InwardRot(Map map, IntVec3 cell) {
         var step = InwardStep(map, cell);
@@ -178,6 +176,17 @@ public static class VehicleWorldTravel {
 
         foreach (var c in rect) {
             if (!c.Standable(map) || (mustBeUnfogged && c.Fogged(map))) {
+                return false;
+            }
+        }
+
+        if (mustTouchEdge) {
+            if (!vehicle.CanParkAt(cell, OutwardBucket(map, cell))) {
+                return false;
+            }
+
+            var manager = map.GetComponent<VehiclePathingManager>();
+            if (manager != null && vehicle.Spawned && !manager.CanRegionReach(vehicle, vehicle.Position, cell)) {
                 return false;
             }
         }

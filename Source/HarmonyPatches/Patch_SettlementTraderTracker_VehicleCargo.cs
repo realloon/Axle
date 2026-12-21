@@ -49,7 +49,17 @@ public static class Patch_SettlementTraderTracker_VehicleCargo {
             vehicle.Cargo.hold.TryAdd(all ? thing : thing.SplitOff(fits));
         }
 
-        if (all || playerNegotiator.inventory.innerContainer.TryAdd(thing)) {
+        if (all) {
+            return false;
+        }
+
+        if (thing is Pawn pawn) {
+            Log.Warning("Axle: crew bay full, moving traded pawn " + pawn + " to world pawns.");
+            Find.WorldPawns.PassToWorld(pawn);
+            return false;
+        }
+
+        if (playerNegotiator.inventory.innerContainer.TryAdd(thing)) {
             return false;
         }
 

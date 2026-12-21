@@ -12,7 +12,7 @@ namespace Axle.World;
 /// "keep what is aboard" - so crew and cargo need no unpacking and repacking.
 /// </remarks>
 [UsedImplicitly]
-public class VehicleWorldObject : WorldObject, IThingHolder {
+public class VehicleWorldObject : WorldObject, IThingHolderTickable {
     private ThingOwner<Thing> contents;
 
     public VehicleWorldPathFollower follower;
@@ -20,6 +20,10 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
     public Vehicle Vehicle => (Vehicle)contents[0];
 
     public CompVehicleCargo Cargo => Vehicle.GetComp<CompVehicleCargo>();
+
+    // WorldObject.DoTick otherwise ticks both contents and every child holder (CompVehicleCargo.hold),
+    // double-ticking riders and perishables; ticking only contents once drives the whole vehicle tree.
+    public bool ShouldTickContents => false;
 
     public override Vector3 DrawPos => follower.TweenedPos;
 
@@ -50,6 +54,11 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
         Scribe_Deep.Look(ref contents, "contents", this);
     }
 
+    protected override void Tick() {
+        base.Tick();
+        contents.DoTick();
+    }
+
     protected override void TickInterval(int delta) {
         base.TickInterval(delta);
         follower.PatherTickInterval(delta);
@@ -63,11 +72,12 @@ public class VehicleWorldObject : WorldObject, IThingHolder {
         }
 
         lines.Add(follower.Moving
-            ? follower.ArrivalReport ?? "Axle_UnderWay".Translate(follower.TilesToGo)
+            ? follower.ArrivalReport ?? "Axle_UnderWay".Translate(follower.TilesToGo.Named("TILES"))
             : "Axle_ParkedOnWorldMap".Translate());
 
         lines.Add(string.Join("  ",
-            Cargo.bays.Select(bay => "Axle_BayLine".Translate(bay.Props.label, bay.Usage))));
+            Cargo.bays.Select(bay =>
+                "Axle_BayLine".Translate(bay.Label.CapitalizeFirst().Named("BAY"), bay.Usage.Named("USAGE")))));
         return string.Join("\n", lines);
     }
 

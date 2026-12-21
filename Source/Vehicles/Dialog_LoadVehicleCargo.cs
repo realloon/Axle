@@ -56,7 +56,11 @@ public class Dialog_LoadVehicleCargo : Window {
 
         foreach (var transferable in transferables) {
             transferable.interactive = transferable.things.Any(thing =>
-                thing.Spawned ? cargo.CanLoad(thing) : cargo.Accepts(thing));
+                thing.holdingOwner == cargo.hold || (thing.Spawned && cargo.CanLoad(thing)));
+            var aboard = Aboard(transferable);
+            if (aboard > 0) {
+                transferable.AdjustTo(aboard);
+            }
         }
 
         // Target = already aboard + still owed, so reopening keeps the existing order's choices.
@@ -85,20 +89,24 @@ public class Dialog_LoadVehicleCargo : Window {
     }
 
     private int Aboard(TransferableOneWay transferable) {
-        var bay = cargo.Bay(CargoBayKind.Cargo);
-        return bay == null
-            ? 0
-            : bay.Contents.Where(thing => thing.def == transferable.ThingDef).Sum(thing => thing.stackCount);
+        var sum = 0;
+        foreach (var thing in transferable.things) {
+            if (thing.holdingOwner == cargo.hold) {
+                sum += thing.stackCount;
+            }
+        }
+
+        return sum;
     }
 
     private float AddedMass() {
         var mass = 0f;
         foreach (var transferable in transferables) {
-            if (transferable.CountToTransfer <= 0 || transferable.AnyThing == null) continue;
+            if (transferable.AnyThing == null) continue;
 
-            var added = transferable.CountToTransfer - Aboard(transferable);
-            if (added > 0) {
-                mass += added * transferable.AnyThing.GetStatValue(StatDefOf.Mass);
+            var delta = transferable.CountToTransfer - Aboard(transferable);
+            if (delta != 0) {
+                mass += delta * transferable.AnyThing.GetStatValue(StatDefOf.Mass);
             }
         }
 
@@ -109,7 +117,7 @@ public class Dialog_LoadVehicleCargo : Window {
         var title = new Rect(0f, 0f, inRect.width, 35f);
         Text.Font = GameFont.Medium;
         Text.Anchor = TextAnchor.MiddleCenter;
-        Widgets.Label(title, "Axle_LoadTitle".Translate(cargo.parent.LabelShort));
+        Widgets.Label(title, "Axle_LoadTitle".Translate(cargo.parent.LabelShort.Named("VEHICLE")));
         Text.Anchor = TextAnchor.UpperLeft;
         Text.Font = GameFont.Small;
 
@@ -117,11 +125,11 @@ public class Dialog_LoadVehicleCargo : Window {
         itemsTransfer.OnGUI(listRect, out _);
 
         var buttons = new Rect(0f, inRect.height - 40f, inRect.width, 40f);
-        if (Widgets.ButtonText(new Rect(buttons.center.x - 80f, buttons.y, 160f, 40f), "Cancel")) {
+        if (Widgets.ButtonText(new Rect(buttons.center.x - 80f, buttons.y, 160f, 40f), "CancelButton".Translate())) {
             Close();
         }
 
-        if (Widgets.ButtonText(new Rect(buttons.xMax - 160f, buttons.y, 160f, 40f), "Accept")) {
+        if (Widgets.ButtonText(new Rect(buttons.xMax - 160f, buttons.y, 160f, 40f), "AcceptButton".Translate())) {
             Apply();
             Close();
         }
@@ -130,7 +138,6 @@ public class Dialog_LoadVehicleCargo : Window {
     private void Apply() {
         cargo.toLoad.Clear();
 
-        var bay = cargo.Bay(CargoBayKind.Cargo);
         foreach (var transferable in transferables) {
             var target = transferable.CountToTransfer;
             var aboard = Aboard(transferable);
@@ -140,14 +147,12 @@ public class Dialog_LoadVehicleCargo : Window {
                 continue;
             }
 
-            if (target >= aboard || bay == null) continue;
+            if (target >= aboard) continue;
 
-            // Snapshot: dropping mutates the hold this walks.
             var excess = aboard - target;
-            foreach (var held in bay.Contents.ToList()) {
+            foreach (var held in transferable.things) {
                 if (excess <= 0) break;
-
-                if (held.def != transferable.ThingDef) continue;
+                if (held.holdingOwner != cargo.hold) continue;
 
                 var take = Math.Min(excess, held.stackCount);
                 cargo.Drop(held, take);

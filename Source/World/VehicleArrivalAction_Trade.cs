@@ -13,18 +13,19 @@ namespace Axle.World;
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Trade : VehicleArrivalAction {
-    private Settlement settlement = null!;
+    private Settlement? settlement;
 
     [UsedImplicitly]
-    public VehicleArrivalAction_Trade() { }
+    public VehicleArrivalAction_Trade() {
+    }
 
     public VehicleArrivalAction_Trade(Settlement settlement) {
         this.settlement = settlement;
     }
 
-    protected override string Label => "TradeWithSettlement".Translate(settlement.Label);
+    protected override string Label => "TradeWithSettlement".Translate(settlement?.Label ?? "");
 
-    public override string ReportString => "Axle_DrivingToTrade".Translate(settlement.Label);
+    public override string ReportString => "Axle_DrivingToTrade".Translate((settlement?.Label ?? "").Named("TARGET"));
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);
@@ -32,7 +33,7 @@ public class VehicleArrivalAction_Trade : VehicleArrivalAction {
             return report;
         }
 
-        if (settlement.Tile != destinationTile) {
+        if (settlement == null || settlement.Tile != destinationTile) {
             return false;
         }
 
@@ -44,6 +45,8 @@ public class VehicleArrivalAction_Trade : VehicleArrivalAction {
     public override Texture2D Icon => TradeIcon;
 
     public override void Arrived(VehicleWorldObject vehicle) {
+        if (settlement == null) return;
+
         CameraJumper.TryJumpAndSelect(vehicle);
         Find.WindowStack.Add(new Dialog_Trade(VehicleTradeUtility.FindNegotiator(vehicle.Vehicle), settlement));
     }

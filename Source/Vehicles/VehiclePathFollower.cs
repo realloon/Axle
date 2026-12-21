@@ -16,7 +16,12 @@ public class VehiclePathFollower : IExposable {
     private float actionStartHeading;
     private float arcProgress;
     private bool parking;
+    private IntVec3 parkGoal = IntVec3.Invalid;
+    private int parkBucket;
     private bool hasPending;
+    private bool pendingParking;
+    private int pendingParkBucket;
+    private bool waitingForReplan;
     private IntVec3 pendingGoal;
     private IntVec3 moveGoal = IntVec3.Invalid;
     private long plannedTerrainRevision;
@@ -27,6 +32,7 @@ public class VehiclePathFollower : IExposable {
     private int lastTweenFrame = -1;
 
     public bool Moving { get; private set; }
+    public bool HasPending => hasPending;
     public int PathIndex { get; private set; }
 
     public Vector3 Position => pos;
@@ -121,6 +127,8 @@ public class VehiclePathFollower : IExposable {
         hasPending = true;
         pendingGoal = goal;
         moveGoal = goal;
+        pendingParking = false;
+        waitingForReplan = false;
         parking = false;
         manager.ReleasePark(vehicle);
         manager.RequestPath(this, vehicle, goal);
@@ -130,50 +138,56 @@ public class VehiclePathFollower : IExposable {
         // rapid order spam (MOBA-style) thrash the parked layer.
     }
 
-    public void SetParkOrder(IntVec3 goal, int parkBucket) {
+    public bool SetParkOrder(IntVec3 goal, int bucket) {
         var map = vehicle.Map;
-        if (map == null) return;
+        if (map == null) return false;
 
         var manager = map.GetComponent<VehiclePathingManager>();
         if (manager == null) {
             SetDestination(goal);
-            return;
+            return true;
         }
 
-        if (!manager.CanPark(vehicle, goal, parkBucket)) {
+        bucket = VehicleNavigationGrid.NormalizeBucket(bucket);
+        if (!manager.CanPark(vehicle, goal, bucket)) {
             Messages.Message("Axle_DoesNotFit".Translate(), MessageTypeDefOf.RejectInput, historical: false);
-            return;
+            return false;
         }
-
-        var buckets = Math.Max(1, vehicle.props.orientationBuckets);
-        parkBucket = (parkBucket % buckets + buckets) % buckets;
 
         holds.Clear();
-        Moving = false;
-        steps.Clear();
-        PathIndex = 0;
         hasPending = true;
         pendingGoal = goal;
-        moveGoal = IntVec3.Invalid;
-        parking = true;
-        manager.ClaimPark(vehicle, goal, parkBucket);
-        manager.RequestPath(this, vehicle, goal, parkBucket);
+        pendingParking = true;
+        pendingParkBucket = bucket;
+        waitingForReplan = false;
+        manager.ClaimPark(vehicle, goal, bucket);
+        manager.RequestPath(this, vehicle, goal, bucket);
+        return true;
     }
 
     public void OnPlanFound(IntVec3 goal, List<VehicleStep> plan, bool found, long terrainRevision,
         int parkedRevision) {
         if (!hasPending || goal != pendingGoal) return;
 
+        var wasReplan = waitingForReplan;
+        var wasPendingPark = pendingParking;
+        var requestedParkBucket = pendingParkBucket;
         hasPending = false;
+        pendingParking = false;
+        waitingForReplan = false;
 
         if (!found) {
-            if (parking) {
+            if (wasPendingPark) {
                 parking = false;
+                vehicle.Map?.GetComponent<VehiclePathingManager>()?.ReleasePark(vehicle);
+                vehicle.GetComp<CompVehicleWorldTravel>()?.AbortDeparture();
+            }
+
+            if (wasReplan) {
                 steps.Clear();
                 PathIndex = 0;
                 Moving = false;
                 holds.Clear();
-                vehicle.Map?.GetComponent<VehiclePathingManager>()?.ReleasePark(vehicle);
             }
 
             // Keep any already-running move order intact when a new click is unreachable (e.g. a wall),
@@ -184,6 +198,13 @@ public class VehiclePathFollower : IExposable {
 
         plannedTerrainRevision = terrainRevision;
         plannedParkedRevision = parkedRevision;
+
+        parking = wasPendingPark;
+        if (parking) {
+            parkGoal = goal;
+            parkBucket = requestedParkBucket;
+            moveGoal = IntVec3.Invalid;
+        }
 
         steps.Clear();
         PathIndex = 0;
@@ -206,7 +227,7 @@ public class VehiclePathFollower : IExposable {
         Speed = (pos - lastTickPos).magnitude * GenTicks.TicksPerRealSecond / Math.Max(1, delta);
         lastTickPos = pos;
 
-        if (!Moving || IsHeld() || ReplanIfBlocked()) return;
+        if (!Moving || waitingForReplan || IsHeld() || ReplanIfBlocked()) return;
 
         var dt = delta / 60f;
         switch (steps[PathIndex].Kind) {
@@ -315,7 +336,7 @@ public class VehiclePathFollower : IExposable {
     /// </summary>
     private bool ReplanIfBlocked() {
         var manager = vehicle.Map?.GetComponent<VehiclePathingManager>();
-        if (manager == null || parking || !Moving || PathIndex >= steps.Count) return false;
+        if (manager == null || !Moving || PathIndex >= steps.Count) return false;
 
         if (manager.TerrainRevision == plannedTerrainRevision && manager.ParkedRevision == plannedParkedRevision) {
             return false;
@@ -344,13 +365,33 @@ public class VehiclePathFollower : IExposable {
     private bool Replan(VehiclePathingManager manager) {
         if (hasPending) return false;
 
+        if (parking) {
+            if (!manager.CanPark(vehicle, parkGoal, parkBucket)) {
+                parking = false;
+                steps.Clear();
+                PathIndex = 0;
+                Moving = false;
+                holds.Clear();
+                manager.ReleasePark(vehicle);
+                vehicle.GetComp<CompVehicleWorldTravel>()?.AbortDeparture();
+                Messages.Message("Axle_DoesNotFit".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+                return true;
+            }
+
+            hasPending = true;
+            pendingGoal = parkGoal;
+            pendingParking = true;
+            pendingParkBucket = parkBucket;
+            waitingForReplan = true;
+            manager.RequestPath(this, vehicle, parkGoal, parkBucket);
+            return true;
+        }
+
         hasPending = true;
         pendingGoal = moveGoal;
-        steps.Clear();
-        PathIndex = 0;
-        Moving = false;
+        pendingParking = false;
+        waitingForReplan = true;
         manager.RequestPath(this, vehicle, moveGoal);
-
         return true;
     }
 
@@ -365,7 +406,7 @@ public class VehiclePathFollower : IExposable {
             var reach = myReach + Math.Max(other.def.size.x, other.def.size.z) / 2f;
             if ((pos - hold.Crossing).sqrMagnitude > reach * reach) continue;
 
-            var theirs = new Vector2(other.follower.DrawPosition.x, other.follower.DrawPosition.z);
+            var theirs = new Vector2(other.follower.Position.x, other.follower.Position.z);
             if (BodyOverlap.Overlap(mine, heading, vehicle.def.size, theirs, other.follower.Heading, other.def.size)) {
                 return true;
             }
@@ -396,6 +437,8 @@ public class VehiclePathFollower : IExposable {
         PathIndex = 0;
         Moving = false;
         hasPending = false;
+        pendingParking = false;
+        waitingForReplan = false;
         parking = false;
         arcProgress = 0f;
         smoothedPos = pos;

@@ -3,6 +3,7 @@ using RimWorld;
 using Verse;
 using Verse.Sound;
 using Verse.Steam;
+using Axle.Pathing;
 
 namespace Axle.Vehicles;
 
@@ -23,7 +24,7 @@ public class Designator_ParkVehicle : Designator {
         useMouseIcon = true;
     }
 
-    private int Buckets => Math.Max(1, vehicle.props.orientationBuckets);
+    private const int Buckets = VehicleNavigationGrid.HeadingBuckets;
 
     /// <summary>Vanilla's two-arrow rotation panel, not DesignatorUtility.GUIDoRotationControls (Rot4-only, 90-degree steps).</summary>
     public override void DoExtraGuiControls(float leftX, float bottomY) {
@@ -79,7 +80,7 @@ public class Designator_ParkVehicle : Designator {
     }
 
     public override void Selected() {
-        placingBucket = (int)MathF.Round(Mathf.Repeat(vehicle.follower.Heading, 360f) / (360f / Buckets)) % Buckets;
+        placingBucket = VehicleNavigationGrid.HeadingToBucket(vehicle.follower.Heading);
     }
 
     public override void SelectedProcessInput(Event ev) {
@@ -95,7 +96,7 @@ public class Designator_ParkVehicle : Designator {
     }
 
     private void Rotate(int steps) {
-        placingBucket = (placingBucket + steps + Buckets) % Buckets;
+        placingBucket = VehicleNavigationGrid.NormalizeBucket(placingBucket + steps);
         SoundDefOf.DragSlider.PlayOneShotOnCamera();
     }
 

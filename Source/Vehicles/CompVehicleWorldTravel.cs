@@ -32,7 +32,8 @@ public class CompVehicleWorldTravel : ThingComp {
         if (!pendingDeparture.Valid) return;
 
         var vehicle = (Vehicle)parent;
-        if (!vehicle.Spawned || vehicle.follower.Moving || !VehicleWorldTravel.IsNearMapEdge(vehicle)) return;
+        if (!vehicle.Spawned || vehicle.follower.Moving || vehicle.follower.HasPending ||
+            !VehicleWorldTravel.IsNearMapEdge(vehicle)) return;
 
         var destination = pendingDeparture;
         var action = pendingAction;
@@ -70,9 +71,14 @@ public class CompVehicleWorldTravel : ThingComp {
         }
     }
 
+    public void AbortDeparture() {
+        pendingDeparture = PlanetTile.Invalid;
+        pendingAction = null;
+    }
+
     /// <summary>Ordering the vehicle to its own cell is how "stop here" is said, so the parked layer blocks its footprint.</summary>
     private void CancelTrip(Vehicle vehicle) {
-        pendingDeparture = PlanetTile.Invalid;
+        AbortDeparture();
         vehicle.follower.SetDestination(vehicle.Position);
     }
 
@@ -120,11 +126,13 @@ public class CompVehicleWorldTravel : ThingComp {
             return false;
         }
 
+        // Park at the edge rather than driving there: parking fixes the final orientation, facing the way out.
+        if (!vehicle.follower.SetParkOrder(edgeCell, VehicleWorldTravel.OutwardBucket(vehicle.Map, edgeCell))) {
+            return false;
+        }
+
         pendingDeparture = destination;
         pendingAction = action;
-
-        // Park at the edge rather than driving there: parking fixes the final orientation, facing the way out.
-        vehicle.follower.SetParkOrder(edgeCell, VehicleWorldTravel.OutwardBucket(vehicle, vehicle.Map, edgeCell));
         return true;
     }
 }

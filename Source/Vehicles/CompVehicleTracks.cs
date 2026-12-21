@@ -22,7 +22,7 @@ public class CompVehicleTracks : ThingComp {
             return;
         }
 
-        var here = parent.DrawPos;
+        var here = Vehicle.follower.Position;
         if ((here - lastMarkPos).MagnitudeHorizontalSquared() < Props.interval * Props.interval) {
             return;
         }
@@ -50,16 +50,13 @@ public class CompVehicleTracks : ThingComp {
 // ReSharper disable once InconsistentNaming
 public class CompProperties_VehicleTracks : CompProperties {
     /// <summary>How far the vehicle travels between marks, in cells.</summary>
-    [UsedImplicitly]
-    public float interval = 0.6f;
+    [UsedImplicitly] public float interval = 0.6f;
 
     /// <summary>How far the ruts sit either side of the hull's centre line, in cells.</summary>
-    [UsedImplicitly]
-    public float halfWidth = 1f;
+    [UsedImplicitly] public float halfWidth = 1f;
 
     /// <summary>Which sides lay a rut: -1 left, 1 right.</summary>
-    [UsedImplicitly]
-    public float[] sides = [-1f, 1f];
+    [UsedImplicitly] public float[] sides = [-1f, 1f];
 
     public CompProperties_VehicleTracks() {
         compClass = typeof(CompVehicleTracks);

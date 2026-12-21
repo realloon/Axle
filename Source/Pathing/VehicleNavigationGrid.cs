@@ -5,6 +5,9 @@ using Waylith.Profiling;
 namespace Axle.Pathing;
 
 public sealed class VehicleNavigationGrid {
+    public const int HeadingBuckets = 8;
+    public const float BucketAngleStep = 360f / HeadingBuckets;
+
     /// <summary>
     /// Slight body inset matching visual sprite clearance so continuous 360-degree OBB rotation
     /// stays inside the 8-bucket union (21 cells for 3x5).
@@ -31,16 +34,22 @@ public sealed class VehicleNavigationGrid {
     private bool built;
     private readonly HashSet<int> anchors = [];
 
-    public readonly int buckets;
-    public readonly int moves;
+    public readonly int buckets = HeadingBuckets;
+    public readonly int moves = HeadingBuckets * 2;
 
-    public VehicleNavigationGrid(ThingDef def, int buckets) {
+    public VehicleNavigationGrid(ThingDef def) {
         bodySize = def.size;
-        this.buckets = buckets;
-        moves = buckets * 2;
         ComputeOffsets(def.size, buckets, out offsets, out bucketStart, out bucketCount, out pivotOffsets);
         ComputeDriveSweeps(def.size, buckets, out driveOffsets, out driveStart, out driveCount);
     }
+
+    public static int NormalizeBucket(int bucket) => (bucket % HeadingBuckets + HeadingBuckets) % HeadingBuckets;
+
+    public static int HeadingToBucket(float heading) => NormalizeBucket((int)MathF.Round(heading / BucketAngleStep));
+
+    public static void CollectFootprintOffsets(IntVec2 size, float headingDegrees, List<IntVec3> into) =>
+        SampleFootprint(size, float.DegreesToRadians(headingDegrees), 0f, 0f, into,
+            static (list, dx, dz) => list.Add(new IntVec3(dx, 0, dz)));
 
     public void Build(int sizeX, int sizeZ, int[] pathGrid, int[] fenceGrid, byte[] parked) {
         if (built) return;
@@ -204,19 +213,22 @@ public sealed class VehicleNavigationGrid {
         Flatten(lists, out offsets, out starts, out counts);
     }
 
-    private static void AddFootprint(IntVec2 size, float angle, float cx, float cz, HashSet<CellOffset> into) {
-        foreach (var o in Footprint(size, angle, cx, cz)) {
-            into.Add(o);
-        }
-    }
+    private static void AddFootprint(IntVec2 size, float angle, float cx, float cz, HashSet<CellOffset> into) =>
+        SampleFootprint(size, angle, cx, cz, into, static (set, dx, dz) => set.Add(new CellOffset(dx, dz)));
 
     private static List<CellOffset> Footprint(IntVec2 size, float angle, float cx, float cz) {
+        List<CellOffset> list = [];
+        SampleFootprint(size, angle, cx, cz, list, static (acc, dx, dz) => acc.Add(new CellOffset(dx, dz)));
+        return list;
+    }
+
+    private static void SampleFootprint<TState>(IntVec2 size, float angle, float cx, float cz, TState state,
+        Action<TState, int, int> emit) {
         var halfW = size.x * 0.5f - BodyInset;
         var halfH = size.z * 0.5f - BodyInset;
         var r = (int)MathF.Ceiling(MathF.Sqrt(halfW * halfW + halfH * halfH)) + 2;
         var (s, c) = MathF.SinCos(angle);
 
-        List<CellOffset> list = [];
         for (var dx = -r; dx <= r; dx++) {
             for (var dz = -r; dz <= r; dz++) {
                 var rx = dx - cx;
@@ -224,12 +236,10 @@ public sealed class VehicleNavigationGrid {
                 var u = rx * c - rz * s;
                 var v = rx * s + rz * c;
                 if (MathF.Abs(u) <= halfW && MathF.Abs(v) <= halfH) {
-                    list.Add(new CellOffset(dx, dz));
+                    emit(state, dx, dz);
                 }
             }
         }
-
-        return list;
     }
 
     private static void Flatten(List<CellOffset>[] lists, out CellOffset[] offsets, out int[] starts,

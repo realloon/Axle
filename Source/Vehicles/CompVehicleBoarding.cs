@@ -14,8 +14,9 @@ public class CompVehicleBoarding : ThingComp {
     public override IEnumerable<FloatMenuOption> CompFloatMenuOptions(Pawn selPawn) {
         var report = CanBoard(selPawn);
         yield return report.Accepted
-            ? new FloatMenuOption("Axle_Board".Translate(parent.Label), () => Board(selPawn))
-            : new FloatMenuOption("Axle_BoardRefused".Translate(parent.Label, report.Reason), null);
+            ? new FloatMenuOption("Axle_Board".Translate(parent.Label.Named("VEHICLE")), () => Board(selPawn))
+            : new FloatMenuOption(
+                "Axle_BoardRefused".Translate(parent.Label.Named("VEHICLE"), report.Reason.Named("REASON")), null);
     }
 
     public override IEnumerable<FloatMenuOption> CompMultiSelectFloatMenuOptions(IEnumerable<Pawn> selPawns) {
@@ -32,11 +33,12 @@ public class CompVehicleBoarding : ThingComp {
 
         if (boarders.Count == 0) {
             yield return new FloatMenuOption(
-                "Axle_BoardRefused".Translate(parent.Label, refused ?? "Axle_BoardNoPath".Translate()), null);
+                "Axle_BoardRefused".Translate(parent.Label.Named("VEHICLE"),
+                    (refused ?? "Axle_BoardNoPath".Translate()).Named("REASON")), null);
             yield break;
         }
 
-        yield return new FloatMenuOption("Axle_Board".Translate(parent.Label), () => {
+        yield return new FloatMenuOption("Axle_Board".Translate(parent.Label.Named("VEHICLE")), () => {
             foreach (var pawn in boarders) {
                 // The menu is built now and clicked later, so the seat may be gone by now.
                 if (CanBoard(pawn).Accepted) {

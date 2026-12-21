@@ -33,7 +33,7 @@ public static class VehicleContentsPanel {
         var curY = 0f;
         foreach (var bay in cargo.bays) {
             Widgets.ListSeparator(ref curY, viewRect.width,
-                "Axle_BaySeparator".Translate(bay.Label.CapitalizeFirst(), bay.Usage));
+                "Axle_BaySeparator".Translate(bay.Label.CapitalizeFirst().Named("BAY"), bay.Usage.Named("USAGE")));
 
             // Snapshot: an abandon button mutates the hold while these rows are being drawn.
             List<Thing> contents = [.. bay.Contents];
@@ -90,9 +90,7 @@ public static class VehicleContentsPanel {
         GUI.color = LabelColor;
         var labelRect = new Rect(36f, curY, rect.width - 36f, rect.height);
         // Vanilla spells a minified thing as the thing inside it, so the row does not read "minified ...".
-        var label = (thing.def != ThingDefOf.MinifiedThing
-            ? GenLabel.ThingLabel(thing.def, thing.Stuff, thing.stackCount)
-            : GenLabel.ThingLabel(thing.GetInnerIfMinified(), thing.stackCount)).CapitalizeFirst();
+        var label = thing.GetInnerIfMinified().LabelCap;
         Text.WordWrap = false;
         Widgets.Label(labelRect, label.StripTags().Truncate(labelRect.width));
         Text.WordWrap = true;

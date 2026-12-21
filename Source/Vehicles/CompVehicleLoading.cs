@@ -10,6 +10,7 @@ namespace Axle.Vehicles;
 public class CompVehicleLoading : ThingComp {
     private static readonly Texture2D LoadCommandTex = ContentFinder<Texture2D>.Get("UI/Commands/LoadTransporter");
     private static readonly Texture2D CancelLoadTex = ContentFinder<Texture2D>.Get("UI/Designators/Cancel");
+
     private static readonly Texture2D UnloadCommandTex =
         ContentFinder<Texture2D>.Get("UI/Icons/EjectContentFromAtomizer");
 
@@ -52,7 +53,7 @@ public class CompVehicleLoading : ThingComp {
     private static string LoadDesc(CompVehicleCargo cargo) {
         var pending = PendingLabel(cargo);
         return "Axle_LoadCargoDesc".Translate().RawText
-               + (pending.NullOrEmpty() ? "" : "\n\n" + "Axle_StillToLoad".Translate(pending));
+               + (pending.NullOrEmpty() ? "" : "\n\n" + "Axle_StillToLoad".Translate(pending.Named("PENDING")));
     }
 
     private static string? PendingLabel(CompVehicleCargo cargo) {
@@ -74,7 +75,7 @@ public class CompVehicleLoading : ThingComp {
         }
 
         return mass > 0f
-            ? "Axle_PendingMass".Translate(stacks, mass.ToString("F0"))
+            ? "Axle_PendingMass".Translate(stacks.Named("COUNT"), mass.ToString("F0").Named("MASS"))
             : stacks.ToString();
     }
 }

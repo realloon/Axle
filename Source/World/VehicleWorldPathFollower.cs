@@ -155,7 +155,7 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
         // Vanilla's guard: an arrival action that stops being possible ends the journey with a message, rather
         // than being quietly dropped on arrival.
         if (moving && arrivalAction != null && !arrivalAction.StillValid(owner.Vehicle, destTile).Accepted) {
-            Messages.Message("Axle_ActionNoLongerValid".Translate(owner.Label), owner,
+            Messages.Message("Axle_ActionNoLongerValid".Translate(owner.Label.Named("VEHICLE")), owner,
                 MessageTypeDefOf.NegativeEvent, historical: false);
             StopDead();
             return;
@@ -285,12 +285,13 @@ public class VehicleWorldPathFollower(VehicleWorldObject owner) : IExposable {
                 return;
             }
 
-            Messages.Message("Axle_ArrivedActionFailed".Translate(owner.Label), owner,
+            Messages.Message("Axle_ArrivedActionFailed".Translate(owner.Label.Named("VEHICLE")), owner,
                 MessageTypeDefOf.NegativeEvent, historical: false);
             return;
         }
 
-        Messages.Message("Axle_Arrived".Translate(owner.Label), owner, MessageTypeDefOf.TaskCompletion);
+        Messages.Message("Axle_Arrived".Translate(owner.Label.Named("VEHICLE")), owner,
+            MessageTypeDefOf.TaskCompletion);
     }
 
     private void PatherFailed() => StopDead();

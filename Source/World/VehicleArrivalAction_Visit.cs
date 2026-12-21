@@ -9,18 +9,19 @@ namespace Axle.World;
 /// <summary>Arriving only announces the visit; the map is generated later if the player drives in.</summary>
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Visit : VehicleArrivalAction {
-    private Settlement settlement = null!;
+    private Settlement? settlement;
 
     [UsedImplicitly]
-    public VehicleArrivalAction_Visit() { }
+    public VehicleArrivalAction_Visit() {
+    }
 
     public VehicleArrivalAction_Visit(Settlement settlement) {
         this.settlement = settlement;
     }
 
-    protected override string Label => "VisitSettlement".Translate(settlement.Label);
+    protected override string Label => "VisitSettlement".Translate(settlement?.Label ?? "");
 
-    public override string ReportString => "Axle_DrivingToVisit".Translate(settlement.Label);
+    public override string ReportString => "Axle_DrivingToVisit".Translate((settlement?.Label ?? "").Named("TARGET"));
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);
@@ -28,7 +29,7 @@ public class VehicleArrivalAction_Visit : VehicleArrivalAction {
             return report;
         }
 
-        if (settlement.Tile != destinationTile) {
+        if (settlement == null || settlement.Tile != destinationTile) {
             return false;
         }
 
@@ -36,8 +37,11 @@ public class VehicleArrivalAction_Visit : VehicleArrivalAction {
     }
 
     public override void Arrived(VehicleWorldObject vehicle) {
+        if (settlement == null) return;
+
         Find.LetterStack.ReceiveLetter("Axle_ArrivedLetter".Translate(),
-            "Axle_ReachedSettlement".Translate(vehicle.Label, settlement.Label).CapitalizeFirst(),
+            "Axle_ReachedSettlement".Translate(vehicle.Label.Named("VEHICLE"), settlement.Label.Named("TARGET"))
+                .CapitalizeFirst(),
             LetterDefOf.NeutralEvent, vehicle, settlement.Faction);
     }
 

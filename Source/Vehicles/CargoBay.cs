@@ -74,8 +74,9 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
     }
 
     public string Usage => props.kind == CargoBayKind.Crew
-        ? "Axle_CrewUsage".Translate(Count, props.seats)
-        : "Axle_CargoUsage".Translate(MassUsage.ToString("F0"), props.massCapacity.ToString("F0"));
+        ? "Axle_CrewUsage".Translate(Count.Named("USED"), props.seats.Named("CAPACITY"))
+        : "Axle_CargoUsage".Translate(MassUsage.ToString("F0").Named("USED"),
+            props.massCapacity.ToString("F0").Named("CAPACITY"));
 
     public bool Accepts(Thing? thing) => thing != null && props.kind switch {
         CargoBayKind.Crew => thing is Pawn,
@@ -85,12 +86,12 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
 
     public AcceptanceReport CanAccept(Thing thing) {
         if (!Accepts(thing)) {
-            return "Axle_WrongBay".Translate(thing.LabelShort, props.label);
+            return "Axle_WrongBay".Translate(thing.LabelShort.Named("THING"), props.label.Named("BAY"));
         }
 
         return AcceptableCount(thing) > 0
             ? AcceptanceReport.WasAccepted
-            : "Axle_BayFull".Translate(props.label);
+            : "Axle_BayFull".Translate(props.label.Named("BAY"));
     }
 
     public int AcceptableCount(Thing thing) {
@@ -124,7 +125,7 @@ public class CargoBay(CompVehicleCargo cargo, CargoBayProperties props) {
         }
 
         if (!cargo.hold.TryAdd(thing)) {
-            return "Axle_AlreadyContained".Translate(thing.LabelShort);
+            return "Axle_AlreadyContained".Translate(thing.LabelShort.Named("THING"));
         }
 
         return AcceptanceReport.WasAccepted;

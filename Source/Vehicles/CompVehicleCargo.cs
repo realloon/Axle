@@ -99,15 +99,27 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
     /// Whether this belongs in a load order's candidate list. Forbidden items count, so the player can see
     /// what is there and why it cannot be taken.
     /// </summary>
-    public bool AcceptsForLoad(Thing thing) {
-        return thing is { Spawned: true, Destroyed: false } and not Pawn && Accepts(thing);
-    }
+    public bool AcceptsForLoad(Thing thing) =>
+        thing is { Spawned: true, Destroyed: false } and not Pawn &&
+        parent.Spawned &&
+        thing.Map == parent.Map &&
+        Accepts(thing);
 
     /// <summary>
     /// Whether a hauler may actually bring this. The dialog, "anything left to load" and the work giver all
     /// ask this one rule, so they agree on what the order covers.
     /// </summary>
     public bool CanLoad(Thing thing) => AcceptsForLoad(thing) && !thing.IsForbidden(Faction.OfPlayer);
+
+    public int WantedCount(Thing thing) {
+        foreach (var transferable in toLoad) {
+            if (transferable.CountToTransfer > 0 && transferable.things.Contains(thing)) {
+                return transferable.CountToTransfer;
+            }
+        }
+
+        return 0;
+    }
 
     /// <summary>
     /// Whether a load order is outstanding. Distinct from <see cref="AnythingLeftToLoad"/>: a plan can be
@@ -237,6 +249,13 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         SubtractFromToLoadList(item, item.stackCount);
     }
 
+    public void Notify_ItemMerged(Thing item, int count) {
+        if (count <= 0) return;
+
+        notifiedCantLoadMore = false;
+        SubtractFromToLoadList(item, count);
+    }
+
     public void Notify_ItemRemoved(Thing item) {
         if (parent.Spawned && item is Pawn && Props.pawnExitSound != null) {
             Props.pawnExitSound.PlayOneShot(new TargetInfo(parent.Position, parent.Map));
@@ -306,7 +325,9 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
         }
 
         notifiedCantLoadMore = true;
-        Messages.Message("Axle_CannotFinishLoading".Translate(parent.LabelShort, CannotLoadReason()), parent,
+        Messages.Message(
+            "Axle_CannotFinishLoading".Translate(parent.LabelShort.Named("VEHICLE"),
+                CannotLoadReason().Named("REASON")), parent,
             MessageTypeDefOf.CautionInput);
     }
 
@@ -318,7 +339,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
             foreach (var thing in transferable.things) {
                 if (!CanLoad(thing) && thing is { Spawned: true, Destroyed: false }) {
-                    return "Axle_LoadForbidden".Translate(thing.LabelNoCount);
+                    return "Axle_LoadForbidden".Translate(thing.LabelNoCount.Named("THING"));
                 }
             }
         }
@@ -328,6 +349,9 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
 
     public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) {
         base.PostDeSpawn(map, mode);
+
+        toLoad.Clear();
+        notifiedCantLoadMore = false;
 
         // WillReplace is used when moving the vehicle into VehicleWorldObject; keep its contents aboard.
         if (mode == DestroyMode.WillReplace) return;
@@ -342,7 +366,7 @@ public class CompVehicleCargo : ThingComp, IThingHolder, IThingHolderEvents<Thin
                 text.AppendLine();
             }
 
-            text.Append("Axle_BayLine".Translate(bay.Label.CapitalizeFirst(), bay.Usage));
+            text.Append("Axle_BayLine".Translate(bay.Label.CapitalizeFirst().Named("BAY"), bay.Usage.Named("USAGE")));
         }
 
         return text.ToString();

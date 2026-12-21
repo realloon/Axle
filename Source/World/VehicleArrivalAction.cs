@@ -92,6 +92,7 @@ public abstract class VehicleArrivalAction : IExposable {
         var reason = report.FailMessage.NullOrEmpty()
             ? "Axle_NotAvailableNow".Translate().RawText
             : report.FailMessage;
-        return new FloatMenuOption("Axle_ActionRefused".Translate(action.Label, reason), null);
+        return new FloatMenuOption("Axle_ActionRefused".Translate(action.Label.Named("ACTION"), reason.Named("REASON")),
+            null);
     }
 }

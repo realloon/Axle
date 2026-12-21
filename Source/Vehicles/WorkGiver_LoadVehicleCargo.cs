@@ -34,7 +34,15 @@ public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     public override Job? JobOnThing(Pawn pawn, Thing t, bool forced = false) {
         var cargo = t.TryGetComp<CompVehicleCargo>();
         var thing = cargo == null ? null : FindLoadable(pawn, cargo);
-        return thing == null ? null : HaulAIUtility.HaulToContainerJob(pawn, thing, t);
+        if (thing == null) return null;
+
+        var job = HaulAIUtility.HaulToContainerJob(pawn, thing, t);
+        var wanted = cargo!.WantedCount(thing);
+        if (wanted > 0 && job.count > wanted) {
+            job.count = wanted;
+        }
+
+        return job;
     }
 
     /// <summary>
@@ -42,6 +50,6 @@ public class WorkGiver_LoadVehicleCargo : WorkGiver_Scanner {
     /// 0 dies on its first toil and would be offered again forever.
     /// </summary>
     private static Thing? FindLoadable(Pawn pawn, CompVehicleCargo cargo) => cargo.WantedThings
-        .Where(thing => cargo.hold.GetCountCanAccept(thing) > 0)
+        .Where(thing => cargo.WantedCount(thing) > 0 && cargo.hold.GetCountCanAccept(thing) > 0)
         .FirstOrDefault(thing => pawn.CanReserveAndReach(thing, PathEndMode.ClosestTouch, Danger.Deadly, 1, 1));
 }

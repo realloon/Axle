@@ -32,8 +32,12 @@ public class CompVehicleImpact : ThingComp {
         }
 
         var vehicle = (Vehicle)parent;
-        if (!parent.IsHashIntervalTick(CheckInterval) || !vehicle.follower.Moving) {
+        if (!vehicle.follower.Moving) {
             insideLastTick.Clear();
+            return;
+        }
+
+        if (!parent.IsHashIntervalTick(CheckInterval)) {
             return;
         }
 

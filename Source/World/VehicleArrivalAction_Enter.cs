@@ -9,18 +9,19 @@ namespace Axle.World;
 
 // ReSharper disable once InconsistentNaming
 public class VehicleArrivalAction_Enter : VehicleArrivalAction {
-    private MapParent mapParent = null!;
+    private MapParent? mapParent;
 
     [UsedImplicitly]
-    public VehicleArrivalAction_Enter() { }
+    public VehicleArrivalAction_Enter() {
+    }
 
     public VehicleArrivalAction_Enter(MapParent mapParent) {
         this.mapParent = mapParent;
     }
 
-    protected override string Label => "EnterMap".Translate(mapParent.Label);
+    protected override string Label => "EnterMap".Translate(mapParent?.Label ?? "");
 
-    public override string ReportString => "Axle_DrivingInto".Translate(mapParent.Label);
+    public override string ReportString => "Axle_DrivingInto".Translate((mapParent?.Label ?? "").Named("TARGET"));
 
     public override FloatMenuAcceptanceReport StillValid(Vehicle vehicle, PlanetTile destinationTile) {
         var report = base.StillValid(vehicle, destinationTile);
@@ -28,7 +29,7 @@ public class VehicleArrivalAction_Enter : VehicleArrivalAction {
             return report;
         }
 
-        if (mapParent.Tile != destinationTile) {
+        if (mapParent == null || mapParent.Tile != destinationTile) {
             return false;
         }
 
@@ -38,7 +39,9 @@ public class VehicleArrivalAction_Enter : VehicleArrivalAction {
     public override Texture2D Icon => EnterIcon;
 
     public override void Arrived(VehicleWorldObject vehicle) {
-        VehicleWorldTravel.Enter(vehicle, mapParent.Map);
+        if (mapParent?.Map != null) {
+            VehicleWorldTravel.Enter(vehicle, mapParent.Map);
+        }
     }
 
     public override void ExposeData() {
