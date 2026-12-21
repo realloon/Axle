@@ -7,11 +7,9 @@
     <thingClass>Axle.Vehicles.Vehicle</thingClass>
     <category>Ethereal</category>
     <size>(3, 5)</size>
-    <drawerType>RealtimeOnly</drawerType>
     <tickerType>Normal</tickerType>
     <selectable>true</selectable>
-    <useHitPoints>true</useHitPoints>
-    <passability>Standable</passability>
+    <fillPercent>0.75</fillPercent>
     <!-- Bays are declared here rather than in code. A bay is the slice of the one hold that its kind
          accepts, so the kinds must stay unique - one crew bay, one cargo bay. Capacity is a head count
          for a crew bay and kilograms for a cargo bay: a support vehicle seats a fixed crew of three and
@@ -25,7 +23,6 @@
           <li>
             <key>crew</key>
             <label>crew bay</label>
-            <kind>Crew</kind>
             <seats>3</seats>
           </li>
           <li>
@@ -49,17 +46,14 @@
             <drawSize>(3, 3)</drawSize>
             <mountOffsetVertical>(0, -0.3)</mountOffsetVertical>
             <mountOffsetHorizontal>(-0.15, -0.25)</mountOffsetHorizontal>
-            <turnSpeed>90</turnSpeed>
             <weapons>
               <!-- The twin autocannon: no arc of its own, because the turret is its aiming mechanism. -->
               <li>
-                <verbIndex>0</verbIndex>
                 <muzzleOffsets>
                   <li>(0.15, 1.35)</li>
                   <li>(-0.15, 1.35)</li>
                 </muzzleOffsets>
                 <accuracy>0.96</accuracy>
-                <burstCooldown>2</burstCooldown>
               </li>
               <!-- The missile launchers are drawn on the turret's sprite, so they declare only where they fire
                    from and how far off the turret's aim they may engage. -->
@@ -90,11 +84,8 @@
       <li Class="Axle.Vehicles.CompProperties_VehicleImpact" />
       <!-- Ruts in snow and soft ground, the way a pawn leaves footprints. -->
       <li Class="Axle.Vehicles.CompProperties_VehicleTracks">
-        <interval>0.6</interval>
-        <halfWidth>1</halfWidth>
       </li>
       <li Class="Axle.Vehicles.CompProperties_VehicleScare">
-        <frightenRadius>8</frightenRadius>
       </li>
     </comps>
     <inspectorTabs>
@@ -137,7 +128,6 @@
         <forcedMissRadius>1.9</forcedMissRadius>
         <warmupTime>3.5</warmupTime>
         <range>23.9</range>
-        <burstShotCount>1</burstShotCount>
         <soundCast>Shot_IncendiaryLauncher</soundCast>
         <soundCastTail>GunTail_Medium</soundCastTail>
         <muzzleFlashScale>14</muzzleFlashScale>
@@ -149,7 +139,6 @@
         <forcedMissRadius>1.9</forcedMissRadius>
         <warmupTime>3.5</warmupTime>
         <range>23.9</range>
-        <burstShotCount>1</burstShotCount>
         <soundCast>Shot_IncendiaryLauncher</soundCast>
         <soundCastTail>GunTail_Medium</soundCastTail>
         <muzzleFlashScale>14</muzzleFlashScale>
@@ -157,10 +146,7 @@
     </verbs>
     <modExtensions>
       <li Class="Axle.VehicleProperties">
-        <moveSpeed>4</moveSpeed>
-        <turnSpeed>120</turnSpeed>
-        <turnRadius>2.5</turnRadius>
-        <orientationBuckets>8</orientationBuckets>
+        <blocksSight>true</blocksSight>
         <!-- Vanilla caravan's 3300 ticks per world tile. -->
         <worldTicksPerTile>825</worldTicksPerTile>
       </li>
@@ -197,7 +183,5 @@
       <arcHeightFactor>0.2</arcHeightFactor>
       <shadowSize>0.6</shadowSize>
     </projectile>
-    <tickerType>Normal</tickerType>
-    <useHitPoints>False</useHitPoints>
   </ThingDef>
 </Defs>

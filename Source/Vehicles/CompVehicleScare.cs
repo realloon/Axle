@@ -67,7 +67,8 @@ public class CompVehicleScare : ThingComp {
         }
 
         return pawn.Position.DistanceToSquared(vehicle.Position) <= radiusSquared &&
-               GenSight.LineOfSight(pawn.Position, vehicle.Position, vehicle.Map);
+               GenSight.LineOfSight(pawn.Position, vehicle.Position, vehicle.Map,
+                   CellRect.SingleCell(pawn.Position), vehicle.OccupiedRect());
     }
 }
 
@@ -77,8 +78,7 @@ public class CompProperties_VehicleScare : CompProperties {
     /// How close, in cells, a moving vehicle comes before pawns run. Eight is vanilla's own threshold for
     /// fleeing a hostile (FleeUtility.FleeWhenDistToHostileLessThan).
     /// </summary>
-    [UsedImplicitly]
-    public readonly float frightenRadius = 8f;
+    [UsedImplicitly] public readonly float frightenRadius = 8f;
 
     public CompProperties_VehicleScare() {
         compClass = typeof(CompVehicleScare);

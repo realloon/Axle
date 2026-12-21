@@ -64,9 +64,10 @@ public class CompVehicleWeapons : ThingComp {
         }
     }
 
-    /// <summary>Vanilla's sight rule except the ray starts at the footprint cell nearest the target and skips the
-    /// vehicle's own cells: a stopped vehicle is filled with invisible wall, so a ray cast from inside it would be
-    /// blocked by itself. Past the footprint it is vanilla's rule exactly.</summary>
+    /// <summary>
+    /// Vanilla's sight rule starting from the footprint cell nearest the target so a multi-cell vehicle
+    /// peeking past a corner can fire from its exposed edge rather than only its center cell.
+    /// </summary>
     private static bool HasLineOfSightTo(Thing thing, Vehicle vehicle) {
         var occupied = vehicle.OccupiedRect();
         var targetCells = thing.OccupiedRect();

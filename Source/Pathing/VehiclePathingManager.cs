@@ -827,8 +827,8 @@ public sealed class VehiclePathingManager(Map map) : MapComponent(map) {
     }
 
     /// <summary>
-    /// Spawns an invisible wall on every cell of a stopped vehicle's footprint: pawns cannot stand
-    /// there, shots are blocked, and it gives the wall's 0.75 cover. Removed the moment it moves.
+    /// Spawns invisible impassable blockers over a stopped vehicle's footprint so pawns cannot stand
+    /// under it and path around it. Cover and projectile interception come from the vehicle itself.
     /// </summary>
     private void SpawnBlockers(Vehicle vehicle, ParkedFootprint footprint) {
         foreach (var offset in footprint.cells) {

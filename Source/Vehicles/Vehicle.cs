@@ -45,9 +45,8 @@ public class Vehicle : ThingWithComps, IRenameable {
     public override Vector3 DrawPos {
         get {
             var p = follower.DrawPosition;
-            // Above AltitudeLayer.Item: ground items and scatter are drawn at that height, and a building-level
-            // vehicle would be hidden by them.
-            return new Vector3(p.x, AltitudeLayer.ItemImportant.AltitudeFor(), p.z);
+            // Above Item, ItemImportant (corpses) and LayingPawn, while staying below Projectile and standing Pawn.
+            return new Vector3(p.x, AltitudeLayer.PawnRope.AltitudeFor(1f), p.z);
         }
     }
 
@@ -111,7 +110,11 @@ public class Vehicle : ThingWithComps, IRenameable {
         }
 
         if (rot != Rotation) {
+            // Thing.Rotation only refreshes thingGrid, not coverGrid.
+            var map = Spawned ? Map : null;
+            map?.coverGrid.DeRegister(this);
             Rotation = rot;
+            map?.coverGrid.Register(this);
         }
     }
 

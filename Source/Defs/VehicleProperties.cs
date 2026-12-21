@@ -23,4 +23,7 @@ public class VehicleProperties : DefModExtension {
 
     /// <summary>Number of discrete heading buckets used for baked collision.</summary>
     [UsedImplicitly] public readonly int orientationBuckets = 8;
+
+    /// <summary>When true, the hull blocks line of sight, enables corner leaning, and stops passing shots like a wall.</summary>
+    [UsedImplicitly] public readonly bool blocksSight;
 }

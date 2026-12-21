@@ -14,11 +14,9 @@
     <expandingIcon>true</expandingIcon>
     <expandingIconTexture>World/WorldObjects/Expanding/Caravan</expandingIconTexture>
     <expandMore>true</expandMore>
-    <selectable>true</selectable>
     <!-- A vehicle is not a settlement: it never makes a map of its own, and it owns nothing on the world. -->
     <canHaveMap>false</canHaveMap>
     <canHaveFaction>false</canHaveFaction>
-    <saved>true</saved>
     <!-- The world map's inspect pane is a separate system from the local map's, so it needs its own tab. -->
     <inspectorTabs>
       <li>Axle.World.WITab_VehicleCargo</li>
